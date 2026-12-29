@@ -71,7 +71,7 @@ export function LayersPanel({ open = true }: { open?: boolean }) {
             label={
               state.fieldLoading
                 ? 'Faint field (loading…)'
-                : `Faint field${state.fieldTier ? '' : ' (+21 MB)'}`
+                : `Faint field${state.fieldTier ? '' : ' (+17 MB)'}`
             }
             checked={state.showFaintField}
             disabled={state.fieldLoading}
@@ -155,7 +155,7 @@ export function LayersPanel({ open = true }: { open?: boolean }) {
           </button>
         )}
         <p className="credit">
-          AT-HYG v4 (Gaia DR3 + Hipparcos), real to 3,000 pc. The Milky Way layer
+          AT-HYG v4 (Gaia DR3 + Hipparcos), real to 1,000 pc. The Milky Way layer
           is a model: arms from Reid et al. (2019).
         </p>
       </div>

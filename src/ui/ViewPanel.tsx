@@ -24,7 +24,7 @@ export function ViewPanel({ open = true }: { open?: boolean }) {
       <div className="panel-scroll">
         <div className="brand">
           <span className="brand-name">starmap</span>
-          <span className="brand-sub">3 kpc</span>
+          <span className="brand-sub">1 kpc</span>
         </div>
 
         <Section title="Viewpoint">
@@ -65,7 +65,7 @@ export function ViewPanel({ open = true }: { open?: boolean }) {
             View the whole Galaxy
           </button>
           <p className="hint">
-            Real stars reach 3 kpc; the disk and arms beyond that are a model.
+            Real stars reach 1 kpc; the disk and arms beyond that are a model.
           </p>
         </Section>
 

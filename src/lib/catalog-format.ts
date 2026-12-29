@@ -324,6 +324,9 @@ export interface SkyCulture {
   lunarSystem: boolean
 }
 
+/** How far the shipped catalogue reaches. Constellation stars are exempt. */
+export const CATALOGUE_RADIUS_PC = 1000
+
 export interface CatalogManifest {
   generatedAt: string
   maxDistancePc: number

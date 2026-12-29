@@ -1,5 +1,6 @@
 import { LY_PER_PC } from './astro.ts'
 import type { LoadedCatalog } from './catalog-loader.ts'
+import { CATALOGUE_RADIUS_PC } from './catalog-format.ts'
 import type { useStarmap } from '../state/store.ts'
 
 type Store = ReturnType<typeof useStarmap.getState>
@@ -40,7 +41,7 @@ function resetLayers(store: Store) {
   store.set('showLabels', true)
   store.set('sizeMode', 'apparent')
   store.set('exposure', 1)
-  store.set('maxDistancePc', 3000)
+  store.set('maxDistancePc', CATALOGUE_RADIUS_PC)
   store.set('dissolve', 1)
 }
 
@@ -108,7 +109,7 @@ export const TOUR: TourStep[] = [
     id: 'galaxy',
     caption: 'Everything we have measured is this bubble.',
     detail:
-      'Real stars reach 3,000 parsecs. The Sun sits 8,150 parsecs out on the Local Arm — the disk and arms beyond our bubble are a model, not data.',
+      'Real stars reach 1,000 parsecs. The Sun sits 8,150 parsecs out on the Local Arm — the disk and arms beyond our bubble are a model, not data.',
     holdMs: 8500,
     apply: (store) => {
       store.set('isolate', false)

@@ -12,10 +12,11 @@ import {
   galactocentricToHeliocentric,
 } from '../lib/galaxy.ts'
 import { useStarmap } from '../state/store.ts'
+import { CATALOGUE_RADIUS_PC } from '../lib/catalog-format.ts'
 
 /**
  * Schematic Galaxy, drawn deliberately unlike the star field: thin cold lines
- * and a sparse haze, never solid points. The catalogue stops at 3 kpc and the
+ * and a sparse haze, never solid points. The catalogue stops at 1 kpc and the
  * Galaxy is 30 kpc across, so everything here is a fit rather than a
  * measurement and it must not be mistakable for one.
  */
@@ -138,8 +139,6 @@ function barOutline(): THREE.BufferGeometry {
   return geometry
 }
 
-/** How far the real catalogue reaches, matching MAX_DISTANCE_PC in the pipeline. */
-const CATALOGUE_LIMIT_PC = 3000
 
 const ARM_COLOURS: Record<string, string> = {
   Local: '#7cc6ff',
@@ -180,7 +179,7 @@ export function Galaxy() {
   const haze = useMemo(() => diskHaze(), [])
   const bar = useMemo(barOutline, [])
   const centre = useMemo(galacticCentre, [])
-  const limit = useMemo(() => catalogueLimitRing(CATALOGUE_LIMIT_PC), [])
+  const limit = useMemo(() => catalogueLimitRing(CATALOGUE_RADIUS_PC), [])
 
   if (!show) return null
 
@@ -234,12 +233,12 @@ export function Galaxy() {
           </Html>
 
           <Html
-            position={galacticToEquatorial([0, -CATALOGUE_LIMIT_PC, 0])}
+            position={galacticToEquatorial([0, -CATALOGUE_RADIUS_PC, 0])}
             center
             zIndexRange={[15, 0]}
             style={{ pointerEvents: 'none' }}
           >
-            <div className="galaxy-tag galaxy-tag-local">real stars end here · 3 kpc</div>
+            <div className="galaxy-tag galaxy-tag-local">real stars end here · 1 kpc</div>
           </Html>
 
           {arms.map(({ arm, labelAt }) =>

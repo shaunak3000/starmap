@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { CatalogTier } from '../lib/catalog-format.ts'
+import { CATALOGUE_RADIUS_PC, type CatalogTier } from '../lib/catalog-format.ts'
 import type { LabelCandidate } from '../scene/labels.ts'
 import {
   DEFAULT_CULTURE,
@@ -222,7 +222,7 @@ export const useStarmap = create<StarmapState>((set, get) => ({
 
   exposure: 1,
   bloom: 0.6,
-  maxDistancePc: 3000,
+  maxDistancePc: CATALOGUE_RADIUS_PC,
 
   showConstellations: true,
   showGrid: false,
@@ -358,7 +358,7 @@ export const useStarmap = create<StarmapState>((set, get) => ({
       showGalaxy: true,
       cameraMode: 'orbit',
       // Map mode sizes every star the same regardless of range, which at 30 kpc
-      // turns the whole 3 kpc catalogue into one saturated blob. Apparent mode
+      // turns the whole 1 kpc catalogue into one saturated blob. Apparent mode
       // lets distance do its work, so the real stars read as the small knot
       // around the Sun that they are.
       sizeMode: 'apparent',

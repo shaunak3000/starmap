@@ -2,7 +2,7 @@
 
 **[Live map →](https://shaunak3000.github.io/starmap/)**
 
-A 3D map of every catalogued star within 3,000 parsecs of the Sun, set inside a
+A 3D map of every catalogued star within 1,000 parsecs of the Sun, set inside a
 modelled Milky Way, built to make one thing obvious: **constellations are an
 accident of where we happen to stand.**
 
@@ -46,7 +46,7 @@ the hash it wrote, so none of them is a link nobody has opened.
 
 ## What it does
 
-- **2.5M stars** from AT-HYG v4 (Gaia DR3 astrometry, with Hipparcos filling the
+- **1.9M stars** from AT-HYG v4 (Gaia DR3 astrometry, with Hipparcos filling the
   bright end Gaia saturates on), rendered as a GPU point cloud.
 - **Four sky cultures** over the same stars — modern (88 figures), Chinese
   (309), Indian nakshatras (50) and Arabic al-Sufi (51) — joined to the
@@ -60,7 +60,7 @@ the hash it wrote, so none of them is a link nobody has opened.
   circles any star or figure. Fly is free movement through the volume.
 - **A depth slider** that collapses every star onto a single shell — the sky the
   constellations implicitly assume — and expands it back to reality.
-- **A modelled Milky Way** for galactic context, with our 3 kpc bubble of real
+- **A modelled Milky Way** for galactic context, with our 1 kpc bubble of real
   data drawn to scale inside it.
 - **An adaptive XYZ grid** that resnaps its spacing from parsecs to kiloparsecs
   as you zoom, and an isolate mode that strips the view to one figure.
@@ -159,7 +159,7 @@ subpath, publish.
 third-party host. They are generated files, which normally argues for building
 them in CI — but the upstream AT-HYG filename already changed once during this
 project (v3.3 → v4.0, and that repo keeps "only 1 major set of data files"), and
-a moving URL would silently break every future deploy. 25 MB in git buys
+a moving URL would silently break every future deploy. 20 MB in git buys
 immunity to that. Regenerating is a deliberate local step:
 
 ```bash
@@ -192,25 +192,26 @@ outside the GPU, so they ship as half floats and upload as `HALF_FLOAT`
 attributes; the shader is identical either way.
 
 Half floats suit this data because their error is *relative*: Proxima lands
-within 0.0006 pc, a star at the 3 kpc edge within about 1.5 pc — well inside the
+within 0.0006 pc, a star at the 1 kpc edge within about 0.5 pc — well inside the
 parallax uncertainty out there. Fixed-point over the same range would put the
 error budget in exactly the wrong place. There is also no per-star id array:
 nothing read one, and for the faint field it was 9 MB of dead weight. Together
 those took the catalogue from 58 MB to 25 MB.
 
 Positions are recomputed from RA/Dec/distance rather than trusting the
-catalogue's own cartesian columns; the two agree to 1.3e-4 pc across all 2.5M
+catalogue's own cartesian columns; the two agree to 1.3e-4 pc across all 1.9M
 stars, which is the pipeline's main correctness check.
 
-Stars anchoring a constellation are kept even when they fall outside 3,000 pc —
+Stars anchoring a constellation are kept even when they fall outside 1,000 pc —
 otherwise Orion loses a shoulder. That guarantee applies to the **union** of all
 four cultures' stars (1,718 of them), not just the Western set; adding three
 cultures grew t0 by only 59 stars, because their figures are drawn from bright
 stars that were already there.
 
-**Why the cut is at 3 kpc.** It is where Gaia's parallaxes stop being
-defensible for ordinary stars. The catalogue's own distance histogram shows the
-cliff:
+**Why the cut is at 1 kpc.** Inside it, Gaia parallaxes are good enough that
+each star's position means something on its own, and the volume is small enough
+to fill densely rather than sparsely. Beyond it the catalogue thins fast — the
+survey running out of precision, not the Galaxy ending:
 
 | shell | stars |
 | --- | --- |
@@ -266,7 +267,7 @@ drag, so a marker test passes just as happily with the sign inverted.
   luminous stars, which are exactly the ones anchoring famous figures. HIP 54463
   in Carina is catalogued here at 4,489 pc against a literature range of roughly
   1.5–2.9 kpc. The app shows what AT-HYG says rather than second-guessing it.
-- **The catalogue is magnitude-limited.** At 3,000 pc only intrinsically bright
+- **The catalogue is magnitude-limited.** At 1,000 pc only intrinsically bright
   stars appear, so the outer volume is genuinely sparser than reality.
 - **The Galaxy layer is a model, not data.** Arm geometry comes from a published
   fit; the disk haze is a synthetic exponential disk standing in for a

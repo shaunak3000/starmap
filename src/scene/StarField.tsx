@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
-import type { CatalogTier } from '../lib/catalog-format.ts'
+import { CATALOGUE_RADIUS_PC, type CatalogTier } from '../lib/catalog-format.ts'
 import { useStarmap } from '../state/store.ts'
 import { createStarGeometry, createStarMaterial } from './starMaterial.ts'
 
 /** Slider maximum; at or above this the distance filter is switched off entirely. */
-export const DISTANCE_FILTER_MAX_PC = 3000
+export const DISTANCE_FILTER_MAX_PC = CATALOGUE_RADIUS_PC
 
 /**
  * Default radius of the shell stars collapse onto at dissolve 0, used until a

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-08-11T16:13:28.655Z",
-  "maxDistancePc": 3000,
+  "generatedAt": "2026-12-29T05:51:58.290Z",
+  "maxDistancePc": 1000,
   "sources": [
     {
       "name": "AT-HYG v4.0 (Astronomy Nexus)",
@@ -22,19 +22,19 @@
     {
       "name": "naked-eye + named",
       "file": "t0.bin",
-      "count": 8351,
+      "count": 8204,
       "magLimit": 6.5
     },
     {
       "name": "to magnitude 9",
       "file": "t1.bin",
-      "count": 111640,
+      "count": 107756,
       "magLimit": 9
     },
     {
       "name": "faint field",
       "file": "t2.bin",
-      "count": 2378330,
+      "count": 1769925,
       "magLimit": null
     }
   ],

@@ -4,7 +4,7 @@ import { DEG2RAD, R_SUN_PC, type Vec3, galacticToEquatorial } from './astro.ts'
  * A schematic Milky Way, for context only.
  *
  * Everything here is MODEL, not measurement. The star catalogue reaches about
- * 3 kpc; the Galaxy is 30 kpc across, and at the Galactic Centre's distance the
+ * 1 kpc; the Galaxy is 30 kpc across, and at the Galactic Centre's distance the
  * catalogue holds a few hundred stars against a few hundred billion real ones.
  * So galactic structure has to be drawn from a fit rather than plotted from
  * data, and the UI has to keep the two visually distinct.

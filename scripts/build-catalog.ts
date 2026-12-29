@@ -20,6 +20,7 @@ import {
   type Vec3,
 } from '../src/lib/astro.ts'
 import {
+  CATALOGUE_RADIUS_PC,
   type CatalogManifest,
   type Constellation,
   type SkyCulture,
@@ -34,15 +35,7 @@ import { collectConstellationHips, parseStellariumSkyCulture, type RawConstellat
 import { GrowableFloat32 } from './growable.ts'
 import { ATTRIBUTION, OUT_DIR, RAW_DIR, SKY_CULTURES } from './sources.ts'
 
-/**
- * Everything inside this radius is kept; constellation stars are exempt.
- *
- * 3 kpc is roughly where Gaia DR3 parallaxes stop being defensible for ordinary
- * stars. Past it the catalogue thins from tens of thousands per kiloparsec shell
- * to a few hundred — that is the survey running out of precision, not the Galaxy
- * ending, so anything beyond is modelled rather than plotted.
- */
-const MAX_DISTANCE_PC = 3000
+const MAX_DISTANCE_PC = CATALOGUE_RADIUS_PC
 
 /** HYG-lineage catalogues use a huge sentinel distance for "parallax unusable". */
 const DISTANCE_SENTINEL_PC = 100000
