@@ -42,15 +42,30 @@ async function main() {
 
   const settle = () => page.waitForTimeout(1400)
 
+  /**
+   * Dispatches a wheel event exactly as a given device produces it. Playwright's
+   * own wheel cannot: the browser derives wheelDeltaY from it, and that legacy
+   * field is what tells a mouse notch (multiples of 120) from a trackpad.
+   */
+  const wheel = (init: { deltaX?: number; deltaY: number; ctrlKey?: boolean }, legacyDeltaY: number) =>
+    page.evaluate(`(() => {
+      const event = new WheelEvent('wheel', { ...${JSON.stringify(init)}, deltaMode: 0, clientX: 640, clientY: 400, bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'wheelDeltaY', { value: ${legacyDeltaY} })
+      document.querySelector('canvas').dispatchEvent(event)
+    })()`)
+  const mouseNotches = async (notches: number) => {
+    for (let i = 0; i < Math.abs(notches); i++) await wheel({ deltaY: 100 * Math.sign(notches) }, -120 * Math.sign(notches))
+  }
+
   const before = await read()
 
   // Wheel out, then in, and check the dolly is exponential and reversible.
   await page.mouse.move(640, 400)
-  await page.mouse.wheel(0, 400)
+  await mouseNotches(4)
   await settle()
   const zoomedOut = await read()
 
-  await page.mouse.wheel(0, -400)
+  await mouseNotches(-4)
   await settle()
   const zoomedBack = await read()
 
@@ -184,6 +199,35 @@ async function main() {
     earthDrag.dx > 0.02,
     `fixed point moved ${earthDrag.dx > 0 ? 'right' : 'left'} (${earthDrag.dx.toFixed(3)} ndc)`,
   )
+
+  const fov = async () => (await page.evaluate(`window.__starmap.getState().__camera.fov`)) as number
+
+  // Two fingers swiped to the right: content follows the fingers, as a drag does.
+  const swipeMarker = await markerNear()
+  const swipeBefore = await project(swipeMarker)
+  const fovBeforeSwipe = await fov()
+  for (let i = 0; i < 20; i++) await wheel({ deltaX: -15, deltaY: 0 }, 0)
+  await settle()
+  const swipeAfter = await project(swipeMarker)
+  check(
+    'earth POV: a two-finger swipe moves the sky with the fingers, without zooming',
+    swipeAfter.x - swipeBefore.x > 0.02 && Math.abs((await fov()) - fovBeforeSwipe) < 0.5,
+    `fixed point moved ${(swipeAfter.x - swipeBefore.x).toFixed(3)} ndc`,
+  )
+
+  // Pinch out (negative deltaY with ctrlKey) narrows the field of view, and
+  // keeps going well past the old 12 degree floor.
+  for (let i = 0; i < 160; i++) await wheel({ deltaY: -8, ctrlKey: true }, 24)
+  await settle()
+  await settle()
+  const pinched = await fov()
+  check('earth POV: pinching zooms in below 2 degrees', pinched < 2, `field of view ${pinched.toFixed(2)} deg`)
+
+  // A mouse wheel still zooms rather than turning the view.
+  await mouseNotches(10)
+  await settle()
+  const unzoomed = await fov()
+  check('earth POV: a mouse wheel zooms', unzoomed > pinched * 2, `field of view ${unzoomed.toFixed(2)} deg`)
 
   await page.evaluate(`window.__starmap.getState().set('cameraMode', 'orbit')`)
   await page.waitForTimeout(2000)

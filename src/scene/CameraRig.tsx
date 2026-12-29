@@ -18,9 +18,27 @@ import { frameMatrix } from './frame.ts'
 const MIN_DISTANCE_PC = 0.02
 /** Far enough out to hold the whole modelled Galaxy in frame. */
 const MAX_DISTANCE_PC = 60000
-const MIN_FOV = 12
+/** Half a degree: about the Moon's width, enough to study one region closely. */
+const MIN_FOV = 0.5
 const MAX_FOV = 85
 const DEFAULT_FOV = 60
+/** Pinch deltas run ~1-10 per event against ~100 per wheel notch. */
+const PINCH_GAIN = 6
+
+/**
+ * Whether a wheel event is a trackpad scroll rather than a mouse wheel.
+ *
+ * Chrome and Safari expose the legacy wheelDeltaY, which a mouse reports in
+ * whole notches of 120 and a trackpad does not. Firefox lacks it, but reports
+ * mouse wheels in lines (deltaMode 1) and trackpads in pixels. Any sideways
+ * component is a trackpad either way.
+ */
+function isTrackpadScroll(event: WheelEvent): boolean {
+  if (event.deltaX !== 0) return true
+  const legacy = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
+  if (legacy !== undefined) return legacy !== 0 && legacy % 120 !== 0
+  return event.deltaMode === 0
+}
 const PITCH_LIMIT = Math.PI / 2 - 0.001
 
 /** Exponential approach rates, in e-folds per second. */
@@ -118,6 +136,29 @@ export function CameraRig() {
 
     const panAllowed = () => modeRef.current !== 'earth'
 
+    /** Turns the view as if the sky were grabbed and moved by (dx, dy) pixels. */
+    const rotateBy = (dx: number, dy: number) => {
+      const state = desired.current
+      // A full drag down the viewport turns 180 degrees, so the gesture means
+      // the same thing on any window size. Field of view scales it too, so a
+      // zoomed-in planetarium view tracks slowly.
+      const sensitivity =
+        (Math.PI / element.clientHeight) * (actual.current.fov / DEFAULT_FOV)
+
+      // Whatever you grab follows the mouse, in every mode. The arithmetic has
+      // to differ because orbit swings the camera *around* a target while
+      // Earth POV and fly pivot it in place: moving the camera right pushes
+      // the scene left, whereas turning in place pulls it right. Same felt
+      // behaviour, opposite sign.
+      const sign = modeRef.current === 'orbit' ? -1 : 1
+
+      state.yaw += dx * sensitivity * sign
+      state.pitch = Math.max(
+        -PITCH_LIMIT,
+        Math.min(PITCH_LIMIT, state.pitch + dy * sensitivity * sign),
+      )
+    }
+
     const onPointerDown = (event: PointerEvent) => {
       lastX = event.clientX
       lastY = event.clientY
@@ -151,24 +192,7 @@ export function CameraRig() {
       const state = desired.current
 
       if (drag === 'rotate') {
-        // A full drag down the viewport turns 180 degrees, so the gesture means
-        // the same thing on any window size. Field of view scales it too, so a
-        // zoomed-in planetarium view tracks slowly.
-        const sensitivity =
-          (Math.PI / element.clientHeight) * (actual.current.fov / DEFAULT_FOV)
-
-        // Whatever you grab follows the mouse, in every mode. The arithmetic has
-        // to differ because orbit swings the camera *around* a target while
-        // Earth POV and fly pivot it in place: moving the camera right pushes
-        // the scene left, whereas turning in place pulls it right. Same felt
-        // behaviour, opposite sign.
-        const sign = modeRef.current === 'orbit' ? -1 : 1
-
-        state.yaw += dx * sensitivity * sign
-        state.pitch = Math.max(
-          -PITCH_LIMIT,
-          Math.min(PITCH_LIMIT, state.pitch + dy * sensitivity * sign),
-        )
+        rotateBy(dx, dy)
         return
       }
 
@@ -207,9 +231,19 @@ export function CameraRig() {
       event.preventDefault()
       const state = desired.current
 
+      // A trackpad's two-finger swipe moves the sky like a drag, content
+      // following the fingers; a mouse wheel and a pinch (which browsers
+      // report as a wheel event with ctrlKey) zoom.
+      if (!event.ctrlKey && isTrackpadScroll(event)) {
+        rotateBy(-event.deltaX, -event.deltaY)
+        flightUntil.current = 0
+        return
+      }
+
       // Trackpads emit a stream of small deltas and mice a few large ones;
       // clamping keeps one gesture from covering five orders of magnitude.
-      const step = Math.max(-220, Math.min(220, event.deltaY))
+      // Pinch deltas are far smaller than a wheel notch, so they are scaled up.
+      const step = Math.max(-220, Math.min(220, event.deltaY * (event.ctrlKey ? PINCH_GAIN : 1)))
 
       if (modeRef.current === 'earth') {
         // Planetarium zoom is a focal-length change, not a move.

@@ -50,10 +50,10 @@ export function ViewPanel({ open = true }: { open?: boolean }) {
           </div>
           <p className="hint">
             {state.cameraMode === 'earth'
-              ? 'Drag to look around, scroll to zoom.'
+              ? 'Drag or two-finger swipe to look around; pinch or mouse wheel zooms.'
               : state.cameraMode === 'fly'
                 ? 'WASD to move, Q/E up and down, Shift boosts. Right-drag pans.'
-                : 'Drag to orbit, right-drag pans, scroll zooms toward the cursor.'}
+                : 'Drag or two-finger swipe to orbit, right-drag pans; pinch or mouse wheel zooms toward the cursor.'}
           </p>
         </Section>
 
