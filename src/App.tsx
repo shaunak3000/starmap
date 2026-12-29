@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { Scene } from './scene/Scene.tsx'
 import { useStarmap } from './state/store.ts'
 import { HrDiagram } from './ui/HrDiagram.tsx'
+import { ImagePanel } from './ui/ImagePanel.tsx'
 import { Hud } from './ui/Hud.tsx'
 import { LabelLayer } from './ui/LabelLayer.tsx'
 import { LayersPanel } from './ui/LayersPanel.tsx'
@@ -120,6 +121,7 @@ export default function App() {
             <SidebarToggle />
           </div>
           <StarCard />
+          <ImagePanel />
           {showHr && <HrDiagram />}
           <Hud />
           <LabelLayer />

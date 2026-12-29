@@ -53,6 +53,7 @@ describe('the committed catalogue', () => {
       't1.bin',
       't2.bin',
       't0.meta.json',
+      ...manifest.deepField.files,
       ...manifest.cultures.map((culture) => culture.file),
     ]) {
       expect(fs.existsSync(path.join(CATALOG_DIR, file)), file).toBe(true)
@@ -62,6 +63,23 @@ describe('the committed catalogue', () => {
   it('keeps tier counts in step with the manifest', () => {
     for (const entry of manifest.tiers) {
       expect(readTier(entry.file).count, entry.file).toBe(entry.count)
+    }
+    const deepCount = manifest.deepField.files.reduce((sum, file) => sum + readTier(file).count, 0)
+    expect(deepCount).toBe(manifest.deepField.count)
+  })
+
+  it('keeps every committed file under GitHub\'s 50 MB warning', () => {
+    for (const file of fs.readdirSync(CATALOG_DIR)) {
+      expect(fs.statSync(path.join(CATALOG_DIR, file)).size, file).toBeLessThan(50 * 1024 ** 2)
+    }
+  })
+
+  it('ships the deep field as half-precision parts without velocities', () => {
+    expect(manifest.deepField.files.length).toBeGreaterThan(0)
+    for (const file of manifest.deepField.files) {
+      const tier = readTier(file)
+      expect(tier.kind, file).toBe('field')
+      if (tier.kind === 'field') expect(tier.velocities, file).toBeUndefined()
     }
   })
 
@@ -164,25 +182,27 @@ describe('positions in the shipped bytes', () => {
 
   it('keeps every star inside the declared range', () => {
     // The one exception is constellation anchors, kept past the cut on purpose.
-    const t2 = readTier('t2.bin')
-    if (t2.kind !== 'field') throw new Error('t2 must be a field tier')
+    for (const file of ['t2.bin', ...manifest.deepField.files]) {
+      const tier = readTier(file)
+      if (tier.kind !== 'field') throw new Error(`${file} must be a field tier`)
 
-    let maxDistance = 0
-    for (let i = 0; i < t2.count; i++) {
-      const d = Math.hypot(
-        fromHalf(t2.positions[i * 3]),
-        fromHalf(t2.positions[i * 3 + 1]),
-        fromHalf(t2.positions[i * 3 + 2]),
-      )
-      if (d > maxDistance) maxDistance = d
+      let maxDistance = 0
+      for (let i = 0; i < tier.count; i++) {
+        const d = Math.hypot(
+          fromHalf(tier.positions[i * 3]),
+          fromHalf(tier.positions[i * 3 + 1]),
+          fromHalf(tier.positions[i * 3 + 2]),
+        )
+        if (d > maxDistance) maxDistance = d
+      }
+
+      // Allow half-float slop at the far edge.
+      expect(maxDistance, file).toBeLessThan(manifest.maxDistancePc * 1.01)
     }
-
-    // Allow half-float slop at the far edge.
-    expect(maxDistance).toBeLessThan(manifest.maxDistancePc * 1.01)
   })
 
   it('has no NaN or infinite coordinates in the half-float tiers', () => {
-    for (const file of ['t1.bin', 't2.bin']) {
+    for (const file of ['t1.bin', 't2.bin', ...manifest.deepField.files]) {
       const tier = readTier(file)
       if (tier.kind !== 'field') throw new Error(`${file} must be a field tier`)
 

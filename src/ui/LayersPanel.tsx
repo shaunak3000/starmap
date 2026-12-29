@@ -3,6 +3,14 @@ import { useStarmap } from '../state/store.ts'
 import { Section, Toggle } from './controls.tsx'
 import { describeVisibility } from '../lib/visibility.ts'
 import { formatDistance } from './format.ts'
+import type { CatalogManifest } from '../lib/catalog-format.ts'
+
+/** What turning the faint field on costs: AT-HYG's t2 plus the DR4 deep field. */
+function faintFieldMegabytes(manifest: CatalogManifest | undefined): number {
+  if (!manifest) return 0
+  const t2 = manifest.tiers.find((tier) => tier.file === 't2.bin')?.bytes ?? 0
+  return Math.round((t2 + manifest.deepField.bytes) / 1024 ** 2)
+}
 
 /** Compact month labels for the figure list. */
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
@@ -71,7 +79,7 @@ export function LayersPanel({ open = true }: { open?: boolean }) {
             label={
               state.fieldLoading
                 ? 'Faint field (loading…)'
-                : `Faint field${state.fieldTier ? '' : ' (+17 MB)'}`
+                : `Faint field${state.fieldTiers.length ? '' : ` (+${faintFieldMegabytes(state.catalog?.manifest)} MB)`}`
             }
             checked={state.showFaintField}
             disabled={state.fieldLoading}
@@ -155,8 +163,9 @@ export function LayersPanel({ open = true }: { open?: boolean }) {
           </button>
         )}
         <p className="credit">
-          AT-HYG v4 (Gaia DR3 + Hipparcos), real to 1,000 pc. The Milky Way layer
-          is a model: arms from Reid et al. (2019).
+          AT-HYG v4 with Gaia DR4 astrometry, real to 1,000 pc. Star notes from
+          Hipparcos, Gaia DR4 and the NASA Exoplanet Archive; deep-sky list from
+          OpenNGC. The Milky Way layer is a model: arms from Reid et al. (2019).
         </p>
       </div>
     </aside>

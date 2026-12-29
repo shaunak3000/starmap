@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T05:51:58.290Z",
+  "generatedAt": "2026-12-29T09:00:59.908Z",
   "maxDistancePc": 1000,
   "sources": [
     {
@@ -16,28 +16,71 @@
       "name": "ESA Gaia DR3, via AT-HYG",
       "url": "https://www.cosmos.esa.int/gaia",
       "license": "CC BY-SA 3.0 IGO"
+    },
+    {
+      "name": "ESA Gaia DR4 (astrometry upgrade + deep field)",
+      "url": "https://www.cosmos.esa.int/web/gaia/data-release-4",
+      "license": "Open data, credit ESA/Gaia/DPAC"
+    },
+    {
+      "name": "Hipparcos catalogue (multiplicity, variability), via the Gaia archive",
+      "url": "https://www.cosmos.esa.int/web/hipparcos",
+      "license": "Open data, credit ESA"
+    },
+    {
+      "name": "NASA Exoplanet Archive (confirmed planets)",
+      "url": "https://exoplanetarchive.ipac.caltech.edu/",
+      "license": "Open data, credit NASA Exoplanet Archive / NExScI"
+    },
+    {
+      "name": "OpenNGC (deep-sky objects)",
+      "url": "https://github.com/mattiaverga/OpenNGC",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "name": "Observatory images: ESA/Hubble and ESA/Webb (per-image credits in images.json)",
+      "url": "https://esahubble.org/ https://esawebb.org/",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "JWST observation metadata: STScI MAST",
+      "url": "https://mast.stsci.edu/",
+      "license": "Open data, credit STScI/MAST"
     }
   ],
   "tiers": [
     {
       "name": "naked-eye + named",
       "file": "t0.bin",
-      "count": 8204,
-      "magLimit": 6.5
+      "count": 8217,
+      "magLimit": 6.5,
+      "bytes": 262976
     },
     {
       "name": "to magnitude 9",
       "file": "t1.bin",
-      "count": 107756,
-      "magLimit": 9
+      "count": 108062,
+      "magLimit": 9,
+      "bytes": 1729024
     },
     {
       "name": "faint field",
       "file": "t2.bin",
-      "count": 1769925,
-      "magLimit": null
+      "count": 1796586,
+      "magLimit": null,
+      "bytes": 17965892
     }
   ],
+  "deepField": {
+    "name": "Gaia DR4 deep field",
+    "files": [
+      "t3.0.bin",
+      "t3.1.bin",
+      "t3.2.bin"
+    ],
+    "count": 5491321,
+    "bytes": 54913306
+  },
   "cultures": [
     {
       "id": "modern",

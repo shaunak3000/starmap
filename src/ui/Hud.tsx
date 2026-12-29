@@ -10,7 +10,7 @@ export function Hud() {
   const cameraDistancePc = useStarmap((state) => state.cameraDistancePc)
   const activeConstellation = useStarmap((state) => state.activeConstellation)
   const showFaintField = useStarmap((state) => state.showFaintField)
-  const fieldTier = useStarmap((state) => state.fieldTier)
+  const fieldTiers = useStarmap((state) => state.fieldTiers)
   const fps = useStarmap((state) => state.fps)
   const showGrid = useStarmap((state) => state.showGrid)
   const gridStepPc = useStarmap((state) => state.gridStepPc)
@@ -22,7 +22,7 @@ export function Hud() {
   const rendered =
     catalog.t0.count +
     catalog.t1.count +
-    (showFaintField && fieldTier ? fieldTier.count : 0)
+    (showFaintField ? fieldTiers.reduce((sum, tier) => sum + tier.count, 0) : 0)
 
   const active = activeConstellation
     ? catalog.constellations.find((c) => c.id === activeConstellation)

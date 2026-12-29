@@ -5,6 +5,7 @@ import {
   clampVelocity,
   describeYear,
   positionAtYear,
+  spaceVelocity,
 } from './proper-motion.ts'
 
 describe('PC_PER_KM_S_YEAR', () => {
@@ -84,5 +85,27 @@ describe('describeYear', () => {
   it('distinguishes past from future', () => {
     expect(describeYear(50_000)).toBe('50,000 years from now')
     expect(describeYear(-50_000)).toBe('50,000 years ago')
+  })
+})
+
+describe('spaceVelocity', () => {
+  it('points pure radial velocity along the line of sight', () => {
+    const [vx, vy, vz] = spaceVelocity(0, 0, 10, 0, 0, 30)
+    expect([vx, vy, vz].map((v) => Number(v.toFixed(9)))).toEqual([30, 0, 0])
+  })
+
+  it('turns eastward proper motion into motion toward RA 6h', () => {
+    // 1 arcsec/yr at 1 pc is one AU per year, 4.74 km/s.
+    const [vx, vy] = spaceVelocity(0, 0, 1, 1000, 0, 0)
+    expect(vx).toBeCloseTo(0, 9)
+    expect(vy).toBeCloseTo(4.7405, 4)
+  })
+
+  it("reproduces AT-HYG's own velocity columns", () => {
+    // AT-HYG row 2 (TYC 4669-731-1): ra 2.263e-5 h, dec -5.494 deg, 509.2 pc.
+    const v = spaceVelocity(2.263e-5 * 15, -5.49436227, 509.1956, 22.5, -11.3, -17.371)
+    expect(v[0]).toBeCloseTo(-19.9, 1)
+    expect(v[1]).toBeCloseTo(54.31, 1)
+    expect(v[2]).toBeCloseTo(-25.49, 1)
   })
 })

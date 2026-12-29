@@ -1,4 +1,4 @@
-import type { Vec3 } from './astro.ts'
+import { DEG2RAD, type Vec3 } from './astro.ts'
 
 /**
  * Stars in motion.
@@ -25,6 +25,34 @@ export const PC_PER_KM_S_YEAR = 31_557_600 / 3.0856775814913673e13
  * within a few thousand years. The direction is kept; only the magnitude is cut.
  */
 export const MAX_SPEED_KM_S = 600
+
+/** km/s of tangential speed per (arcsec/yr × pc): one AU per year. */
+const KM_S_PER_AU_YR = 4.740470446
+
+/**
+ * Space velocity in km/s, equatorial cartesian (the frame of
+ * {@link equatorialToCartesian}), from proper motion and radial velocity.
+ * Reproduces AT-HYG's own vx/vy/vz to within rounding.
+ */
+export function spaceVelocity(
+  raDeg: number,
+  decDeg: number,
+  distPc: number,
+  pmraMasYr: number,
+  pmdecMasYr: number,
+  rvKmS: number,
+): Vec3 {
+  const ra = raDeg * DEG2RAD
+  const dec = decDeg * DEG2RAD
+  const vRa = (KM_S_PER_AU_YR * pmraMasYr * distPc) / 1000
+  const vDec = (KM_S_PER_AU_YR * pmdecMasYr * distPc) / 1000
+  const [sinRa, cosRa, sinDec, cosDec] = [Math.sin(ra), Math.cos(ra), Math.sin(dec), Math.cos(dec)]
+  return [
+    rvKmS * cosDec * cosRa - vRa * sinRa - vDec * sinDec * cosRa,
+    rvKmS * cosDec * sinRa + vRa * cosRa - vDec * sinDec * sinRa,
+    rvKmS * sinDec + vDec * cosDec,
+  ]
+}
 
 /** How far the scrubber travels either side of now. */
 export const MAX_YEARS = 100_000

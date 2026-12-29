@@ -1,12 +1,12 @@
 import { create } from 'zustand'
-import { CATALOGUE_RADIUS_PC, type CatalogTier } from '../lib/catalog-format.ts'
+import { CATALOGUE_RADIUS_PC, type FieldTier } from '../lib/catalog-format.ts'
 import type { LabelCandidate } from '../scene/labels.ts'
 import {
   DEFAULT_CULTURE,
   type LoadedCatalog,
   loadCatalog,
   loadConstellations,
-  loadTier,
+  loadFieldTier,
 } from '../lib/catalog-loader.ts'
 import { constellationVantage } from '../lib/constellation-view.ts'
 import { galacticToEquatorial } from '../lib/astro.ts'
@@ -109,7 +109,8 @@ interface StarmapState {
   error: string | null
 
   /** The faint field, fetched only when the user asks for it. */
-  fieldTier: CatalogTier | null
+  /** The faint field: AT-HYG's t2, then each Gaia DR4 deep-field part as it lands. Empty until enabled. */
+  fieldTiers: FieldTier[]
   fieldLoading: boolean
 
   sizeMode: SizeMode
@@ -212,7 +213,7 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   loading: true,
   error: null,
 
-  fieldTier: null,
+  fieldTiers: [],
   fieldLoading: false,
 
   sizeMode: 'apparent',
@@ -270,16 +271,24 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   },
 
   enableFaintField: async () => {
-    const { fieldTier, fieldLoading } = get()
-    if (fieldTier || fieldLoading) {
+    const { fieldTiers, fieldLoading } = get()
+    if (fieldTiers.length || fieldLoading) {
       set({ showFaintField: true })
       return
     }
 
     set({ fieldLoading: true })
     try {
-      const tier = await loadTier('t2.bin')
-      set({ fieldTier: tier, fieldLoading: false, showFaintField: true })
+      // The AT-HYG faint field first, then each Gaia DR4 deep-field part as it
+      // lands, so stars appear long before the last byte. Parts stay separate
+      // draw calls: one 7M-star buffer crashed the GPU process in testing,
+      // and merging would re-copy and re-upload everything per part.
+      set({ fieldTiers: [await loadFieldTier('t2.bin')], showFaintField: true })
+      for (const file of get().catalog?.manifest.deepField.files ?? []) {
+        const part = await loadFieldTier(file)
+        set((state) => ({ fieldTiers: [...state.fieldTiers, part] }))
+      }
+      set({ fieldLoading: false })
     } catch (error) {
       set({
         fieldLoading: false,

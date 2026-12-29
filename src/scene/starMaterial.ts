@@ -66,6 +66,8 @@ const VERTEX_SHADER = /* glsl */ `
   uniform vec4  uBrush;
   uniform float uBrushStrength;
 
+  const float MIN_VISIBLE_INTENSITY = 0.0005;
+
   attribute float aAbsMag;
   attribute float aColorIndex;
 
@@ -106,7 +108,6 @@ const VERTEX_SHADER = /* glsl */ `
     );
     gl_Position = projectionMatrix * modelViewMatrix * vec4(renderPosition, 1.0);
 
-    vColor = saturateColour(temperatureToRgb(bvToTemperature(aColorIndex)), uSaturation);
 
     float rawSize;
 
@@ -157,6 +158,18 @@ const VERTEX_SHADER = /* glsl */ `
       if (!inside) intensity *= mix(1.0, 0.04, uBrushStrength);
     }
 
+    // A sprite this dim adds nothing visible even summed with its neighbours.
+    // Dropping it before the colour maths is what keeps seven million
+    // deep-field stars interactive when the whole volume is in view.
+    if (intensity < MIN_VISIBLE_INTENSITY) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+      vIntensity = 0.0;
+      vColor = vec3(0.0);
+      return;
+    }
+
+    vColor = saturateColour(temperatureToRgb(bvToTemperature(aColorIndex)), uSaturation);
     vIntensity = intensity;
     gl_PointSize = size * uPixelRatio;
   }

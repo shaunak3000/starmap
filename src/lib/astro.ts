@@ -208,5 +208,26 @@ export function spectralTypeToBv(spect: string | undefined | null): number | und
   return base + (next - base) * (sub / 10)
 }
 
+/**
+ * The colour a star reads as to the eye, from its spectral class when known
+ * and B-V otherwise. B-V boundaries are the class edges: B0 -0.30, A0 0.00,
+ * F0 0.30, G0 0.58, K0 0.81, M0 1.40.
+ */
+export function colourName(bv: number, spect?: string): string {
+  const byClass: Record<string, string> = {
+    O: 'blue', B: 'blue-white', A: 'white', F: 'yellow-white', G: 'yellow', K: 'orange', M: 'red',
+    C: 'deep red', S: 'red', N: 'deep red', R: 'deep red', W: 'blue',
+  }
+  const letter = spect?.trim().match(/^(?:sd|d|g|c)?([OBAFGKMCSNRW])/)?.[1]
+  if (letter) return byClass[letter]
+  if (bv < -0.3) return 'blue'
+  if (bv < 0) return 'blue-white'
+  if (bv < 0.3) return 'white'
+  if (bv < 0.58) return 'yellow-white'
+  if (bv < 0.81) return 'yellow'
+  if (bv < 1.4) return 'orange'
+  return 'red'
+}
+
 export const parsecsToLightYears = (pc: number) => pc * LY_PER_PC
 export const lightYearsToParsecs = (ly: number) => ly * PC_PER_LY

@@ -10,6 +10,7 @@ import {
   parsecsToLightYears,
   spectralTypeToBv,
   temperatureToRgb,
+  colourName,
 } from './astro.ts'
 
 describe('equatorialToCartesian', () => {
@@ -208,5 +209,23 @@ describe('spectralTypeToBv', () => {
 describe('unit conversion', () => {
   it('puts Proxima at about 4.25 light years', () => {
     expect(parsecsToLightYears(1.301)).toBeCloseTo(4.244, 2)
+  })
+})
+
+describe('colourName', () => {
+  it('reads the spectral class first', () => {
+    expect(colourName(1.85, 'M1-2Ia-Iab')).toBe('red') // Betelgeuse
+    expect(colourName(0, 'A1V')).toBe('white') // Sirius
+    expect(colourName(-0.03, 'B8Ia:')).toBe('blue-white') // Rigel
+  })
+
+  it('falls back to B-V when there is no spectral type', () => {
+    expect(colourName(0.65)).toBe('yellow')
+    expect(colourName(1.2)).toBe('orange')
+    expect(colourName(-0.35)).toBe('blue')
+  })
+
+  it('looks past a luminosity prefix', () => {
+    expect(colourName(1.5, 'dM4')).toBe('red')
   })
 })

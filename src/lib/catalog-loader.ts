@@ -7,6 +7,7 @@ import {
   type StarMeta,
   decodeTier,
 } from './catalog-format.ts'
+import type { ImageIndex } from './sky-images.ts'
 
 const CATALOG_BASE = `${import.meta.env.BASE_URL}catalog/`
 
@@ -120,4 +121,19 @@ export function searchKeys(meta: StarMeta): string[] {
   if (meta.hip !== undefined) keys.push(`HIP ${meta.hip}`)
   if (meta.hd !== undefined) keys.push(`HD ${meta.hd}`)
   return keys
+}
+
+let pendingImages: Promise<ImageIndex> | null = null
+
+/** The picture index, fetched once on first use: nothing loads until a figure is selected. */
+export function loadImageIndex(): Promise<ImageIndex> {
+  pendingImages ??= fetch(`${CATALOG_BASE}images.json`).then((response) => {
+    if (!response.ok) throw new Error(`images.json: HTTP ${response.status}`)
+    return response.json() as Promise<ImageIndex>
+  })
+  return pendingImages
+}
+
+export function imageUrl(file: string): string {
+  return `${import.meta.env.BASE_URL}images/${file}`
 }

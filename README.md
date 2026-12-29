@@ -46,8 +46,9 @@ the hash it wrote, so none of them is a link nobody has opened.
 
 ## What it does
 
-- **1.9M stars** from AT-HYG v4 (Gaia DR3 astrometry, with Hipparcos filling the
-  bright end Gaia saturates on), rendered as a GPU point cloud.
+- **7.3M stars** inside 1,000 pc: AT-HYG v4's 1.9M (Hipparcos filling the
+  bright end Gaia saturates on), upgraded to **Gaia DR4** astrometry, plus a
+  5.5M-star DR4 deep field down to G 14, rendered as a GPU point cloud.
 - **Four sky cultures** over the same stars — modern (88 figures), Chinese
   (309), Indian nakshatras (50) and Arabic al-Sufi (51) — joined to the
   catalogue by HIP number and drawn at their stars' true 3D positions. Swap
@@ -56,8 +57,10 @@ the hash it wrote, so none of them is a link nobody has opened.
 - **Season and hemisphere** for every figure, derived from its own stars: the
   month it transits at local midnight, its transit altitude from mid-northern
   and mid-southern latitudes, and whether it is circumpolar or never rises.
-- **Three viewpoints.** Earth POV is a planetarium locked to the Sun. Orbit
-  circles any star or figure. Fly is free movement through the volume.
+- **Three viewpoints.** Earth POV is a planetarium locked to the Sun, zooming
+  to half a degree. Orbit circles any star or figure. Fly is free movement
+  through the volume. On a trackpad, a two-finger swipe moves the sky and a
+  pinch zooms.
 - **A depth slider** that collapses every star onto a single shell — the sky the
   constellations implicitly assume — and expands it back to reality.
 - **A modelled Milky Way** for galactic context, with our 1 kpc bubble of real
@@ -65,7 +68,14 @@ the hash it wrote, so none of them is a link nobody has opened.
 - **An adaptive XYZ grid** that resnaps its spacing from parsecs to kiloparsecs
   as you zoom, and an isolate mode that strips the view to one figure.
 - **Star inspection**: click any naked-eye or named star for distance,
-  magnitudes, temperature and spectral class.
+  magnitudes, temperature, colour and spectral class — and, for the stars the
+  figures are drawn with, companions (Hipparcos, Gaia DR4 orbits), variability
+  and planets (NASA Exoplanet Archive; Gaia DR4 candidates marked as such).
+- **The sky behind each figure.** Select a figure and a panel charts its patch
+  of sky, with every galaxy, cluster and nebula in it brighter than magnitude
+  10 (559 objects). Showpieces open onto Hubble and Webb photos, each object
+  says whether JWST has imaged it, and any of them opens in Aladin Lite for a
+  survey photograph.
 - **A time scrubber**, ±100,000 years. Every star carries its own space
   velocity, so winding the clock pulls the figures apart — a constellation is an
   accident of *when* you look as much as of where you stand.
@@ -159,14 +169,18 @@ subpath, publish.
 third-party host. They are generated files, which normally argues for building
 them in CI — but the upstream AT-HYG filename already changed once during this
 project (v3.3 → v4.0, and that repo keeps "only 1 major set of data files"), and
-a moving URL would silently break every future deploy. 20 MB in git buys
-immunity to that. Regenerating is a deliberate local step:
+a moving URL would silently break every future deploy. Committing buys
+immunity to that — now ~73 MB of catalogue and ~7 MB of images, every file
+under 50 MB (tested). Regenerating is a deliberate local step:
 
 ```bash
-npm run data     # re-download, repack, then commit the result
+npm run data             # AT-HYG, Gaia DR4 (768 sky chunks, ~1 h), star extras; repack
+npx tsx scripts/fetch-images.ts   # chart fields, curated images, JWST metadata (after data)
 ```
 
-Only `data/raw/` (the ~190 MB source download) stays gitignored.
+Only `data/raw/` (~750 MB of source downloads) stays gitignored. Gaia jobs run
+anonymously, or logged in if `~/.gaia-credentials` holds `GAIA_USER` and
+`GAIA_PASS`.
 
 ## How it is put together
 
@@ -176,9 +190,10 @@ magnitude so the app can show something immediately and stream the rest:
 
 | tier | stars | precision | size | contents |
 | --- | --- | --- | --- | --- |
-| `t0.bin` | 8,351 | float32 | 0.27 MB | naked-eye and named, with metadata |
-| `t1.bin` | 111,640 | float16 | 1.7 MB | down to magnitude 9 |
-| `t2.bin` | 2,378,330 | float16 | 22.7 MB | the faint field, loaded on demand |
+| `t0.bin` | 8,217 | float32 | 0.3 MB | naked-eye and named, with metadata |
+| `t1.bin` | 108,062 | float16 | 1.6 MB | down to magnitude 9 |
+| `t2.bin` | 1,796,586 | float16 | 17.1 MB | the faint field, loaded on demand |
+| `t3.0–2.bin` | 5,491,321 | float16 | 55 MB | Gaia DR4 deep field, loaded with t2 |
 
 t0 and t1 also carry a space velocity per star, in a parallel block so the
 interleaved record never widened. The faint field deliberately does not: an
@@ -225,6 +240,48 @@ That collapse is the survey running out of precision, not the Galaxy ending. At
 the Galactic Centre's distance the catalogue holds a few hundred stars against a
 few hundred billion real ones — which is exactly why galactic structure has to
 be modelled rather than plotted.
+
+**Gaia DR4** (`scripts/fetch-gaia-dr4.ts`, `scripts/gaia-dr4.ts`). The sky is
+fetched as the 768 HEALPix level-3 pixels: Gaia encodes position in the top
+bits of every `source_id`, so each pixel is one contiguous id range, which the
+archive answers in seconds where a whole-table filter hits the anonymous 60 s
+limit. The slice is parallax > 0.9 mas, parallax/error > 5, G < 14.
+
+- **Parallaxes are zero-point corrected** (`parallax − tentative_parallax_bias`,
+  per ESA's DR4 guidance; ~+0.067 mas for these stars). Uncorrected, DR4 put
+  stars systematically ~3% too far at 1 kpc against AT-HYG; corrected, the
+  signed median change is −0.9%, consistent with AT-HYG's DR3 distances
+  carrying DR3's own uncorrected zero point.
+- **Upgrade, not replace.** 1.67M AT-HYG stars whose distance came from Gaia
+  take DR4 position, distance and velocity (DR4 radial velocity where it has
+  one). Where AT-HYG chose Hipparcos (497 stars, mostly the brightest), that
+  choice stands. Median distance change 1.3%; the biggest movers are binaries
+  DR3 got wrong (ζ Aur 702 → 275 pc, μ¹ Sco 534 → 231 pc).
+- **Deep field** (`t3.N.bin`, 5.5M stars in 25 MB parts) is every DR4 source
+  AT-HYG does not carry. AT-HYG's DR3 ids match DR4 exactly for most stars; a
+  positional + brightness check (3″ plus proper motion over the epoch gap,
+  Δmag < 1) drops 81k that are the same star under a new id. V and B−V come
+  from cubics in BP−RP **fitted on the 1.6M stars both catalogues share**
+  (rms 0.16 and 0.13 mag), so new stars sit on AT-HYG's colour scale.
+- The deep field loads with the faint-field toggle, each part its own draw
+  call: one 7M-star buffer crashed the GPU process in testing. A vertex-shader
+  cull of invisible sprites keeps 7M stars at 60 fps with the whole volume in
+  view.
+
+**Star extras** (`scripts/fetch-star-extras.ts`, `scripts/star-extras.ts`) —
+for the 1,718 stars every culture's figures use: Hipparcos multiplicity and
+variability flags, Gaia DR4 orbits and variability classes, NASA Exoplanet
+Archive planets (matched by HIP, Gaia or HD) and Gaia DR4 planet candidates.
+Every note keeps its source; the catalogues disagree and both can be right.
+
+**Images** (`scripts/fetch-images.ts`) — each figure's field is framed on its
+own stars and drawn in the browser as a chart; OpenNGC objects are sized from
+the catalogue. Only openly licensed photos ship: curated ESA/Hubble and
+ESA/Webb images whose codes were checked against their page titles. (Survey
+cutouts were tried and dropped: neither Mellinger nor DSS2 publishes a reuse
+licence.) Credits are read from the
+image pages. JWST coverage per object comes from STScI MAST ObsCore (science
+images only; guide-camera frames excluded).
 
 **Galaxy model** (`src/lib/galaxy.ts`) — the spiral arms are not invented. They
 are the log-periodic fit of Reid et al. (2019), derived from VLBI trigonometric
@@ -275,12 +332,23 @@ drag, so a marker test passes just as happily with the sign inverted.
   an individual star.
 - **Constellation figures are one culture's.** These are Stellarium's modern
   Western set. They are a convention, not data — which is the point.
+- **The deep field's colours are transformed, not measured in V.** They are
+  good to ~0.15 mag, plenty for tint, not for photometry.
 
 ## Sources
 
 - [AT-HYG v4](https://codeberg.org/astronexus/athyg) — Astronomy Nexus, CC BY-SA.
   Merges Gaia DR3, Hipparcos, Tycho-2, Yale Bright Star and Gliese.
 - [ESA Gaia DR3](https://www.cosmos.esa.int/gaia) — CC BY-SA 3.0 IGO.
+- [ESA Gaia DR4](https://www.cosmos.esa.int/web/gaia/data-release-4) — astrometry,
+  deep field, orbits, variability, planet candidates. Credit ESA/Gaia/DPAC.
+- [Hipparcos](https://www.cosmos.esa.int/web/hipparcos) multiplicity and
+  variability flags, via the Gaia archive.
+- [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) confirmed planets.
+- [OpenNGC](https://github.com/mattiaverga/OpenNGC) (v20231203, CC BY-SA 4.0) deep-sky objects.
+- [ESA/Hubble](https://esahubble.org/) and [ESA/Webb](https://esawebb.org/) images, CC BY 4.0,
+  per-image credits in `public/catalog/images.json`.
+- [STScI MAST](https://mast.stsci.edu/) JWST observation metadata.
 - [Stellarium](https://github.com/Stellarium/stellarium) modern sky culture
   (pinned to v25.3) for the constellation figures.
 - Reid et al. (2019), *Trigonometric Parallaxes of High-mass Star-forming

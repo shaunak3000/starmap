@@ -5,6 +5,18 @@ export const PROJECT_ROOT = fileURLToPath(new URL('..', import.meta.url))
 export const RAW_DIR = path.join(PROJECT_ROOT, 'data', 'raw')
 export const OUT_DIR = path.join(PROJECT_ROOT, 'public', 'catalog')
 
+/** Gaia DR4, fetched by sky chunk (HEALPix level 3) by fetch-gaia-dr4.ts. */
+export const GAIA_DR4_DIR = path.join(RAW_DIR, 'gaia-dr4')
+export const HEALPIX3_PIXELS = 768
+export const GAIA_G_MAG_LIMIT = 14
+
+/** Star-card extras (multiplicity, variability, planets), by fetch-star-extras.ts. */
+export const EXTRAS_DIR = path.join(RAW_DIR, 'extras')
+
+export function gaiaChunkFile(pixel: number): string {
+  return path.join(GAIA_DR4_DIR, `hpx3-${String(pixel).padStart(3, '0')}.csv.gz`)
+}
+
 /**
  * Stellarium is pinned to a release tag rather than tracking `master`: the sky
  * culture files are refactored between releases, and a silent upstream change
@@ -95,5 +107,35 @@ export const ATTRIBUTION = [
     name: 'ESA Gaia DR3, via AT-HYG',
     url: 'https://www.cosmos.esa.int/gaia',
     license: 'CC BY-SA 3.0 IGO',
+  },
+  {
+    name: 'ESA Gaia DR4 (astrometry upgrade + deep field)',
+    url: 'https://www.cosmos.esa.int/web/gaia/data-release-4',
+    license: 'Open data, credit ESA/Gaia/DPAC',
+  },
+  {
+    name: 'Hipparcos catalogue (multiplicity, variability), via the Gaia archive',
+    url: 'https://www.cosmos.esa.int/web/hipparcos',
+    license: 'Open data, credit ESA',
+  },
+  {
+    name: 'NASA Exoplanet Archive (confirmed planets)',
+    url: 'https://exoplanetarchive.ipac.caltech.edu/',
+    license: 'Open data, credit NASA Exoplanet Archive / NExScI',
+  },
+  {
+    name: 'OpenNGC (deep-sky objects)',
+    url: 'https://github.com/mattiaverga/OpenNGC',
+    license: 'CC BY-SA 4.0',
+  },
+  {
+    name: 'Observatory images: ESA/Hubble and ESA/Webb (per-image credits in images.json)',
+    url: 'https://esahubble.org/ https://esawebb.org/',
+    license: 'CC BY 4.0',
+  },
+  {
+    name: 'JWST observation metadata: STScI MAST',
+    url: 'https://mast.stsci.edu/',
+    license: 'Open data, credit STScI/MAST',
   },
 ]

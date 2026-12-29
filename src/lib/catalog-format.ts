@@ -280,6 +280,30 @@ export interface StarMeta {
   mag: number
   /** Distance in parsecs. */
   dist: number
+  /** Evidence of companions, Gaia first. Constellation stars only. */
+  companions?: StarNote[]
+  /** Evidence the brightness varies, Gaia first. Constellation stars only. */
+  variability?: StarNote[]
+  /** Confirmed planets, NASA Exoplanet Archive. */
+  planets?: Planet[]
+  /** Gaia DR4 exoplanet candidate ids. Not confirmed planets. */
+  planetCandidates?: string[]
+}
+
+export interface StarNote {
+  text: string
+  periodDays?: number
+  /** Who makes the claim, e.g. "Hipparcos" or "Gaia DR4". */
+  source: string
+}
+
+export interface Planet {
+  name: string
+  method: string
+  year: number
+  periodDays?: number
+  radiusEarth?: number
+  massEarth?: number
 }
 
 export interface ConstellationLine {
@@ -331,7 +355,12 @@ export interface CatalogManifest {
   generatedAt: string
   maxDistancePc: number
   sources: { name: string; url: string; license: string }[]
-  tiers: { name: string; file: string; count: number; magLimit: number | null }[]
+  tiers: { name: string; file: string; count: number; magLimit: number | null; bytes: number }[]
+  /**
+   * Stars only Gaia DR4 adds, split into parts so no file nears GitHub's size
+   * limits. Loaded with the faint field, never on open.
+   */
+  deepField: { name: string; files: string[]; count: number; bytes: number }
   /** Every sky culture shipped alongside the star tiers. */
   cultures: SkyCulture[]
 }

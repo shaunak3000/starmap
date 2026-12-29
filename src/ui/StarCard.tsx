@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { colourName } from '../lib/astro.ts'
+import type { StarNote } from '../lib/catalog-format.ts'
 import { starInfo } from '../lib/star-info.ts'
 import { useStarmap } from '../state/store.ts'
 
@@ -53,6 +55,9 @@ export function StarCard() {
         <dt>Temperature</dt>
         <dd>{Math.round(info.temperatureK).toLocaleString()} K</dd>
 
+        <dt>Colour</dt>
+        <dd>{colourName(info.colorIndex, info.meta?.spect)}</dd>
+
         {info.meta?.spect && (
           <>
             <dt>Spectral</dt>
@@ -68,6 +73,35 @@ export function StarCard() {
         )}
       </dl>
 
+      {info.meta?.companions && <Notes title="Companions" notes={info.meta.companions} />}
+      {info.meta?.variability && <Notes title="Variability" notes={info.meta.variability} />}
+
+      {(info.meta?.planets || info.meta?.planetCandidates) && (
+        <div className="star-notes">
+          <div className="star-notes-title">Planets</div>
+          {info.meta.planets?.map((planet) => (
+            <div key={planet.name} className="star-note">
+              {planet.name}
+              <span className="star-note-detail">
+                {[
+                  planet.periodDays !== undefined && `${formatPeriod(planet.periodDays)} orbit`,
+                  planet.massEarth !== undefined && `${formatEarths(planet.massEarth)} Earth masses`,
+                  `${planet.method.toLowerCase()}, ${planet.year}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+          ))}
+          {info.meta.planetCandidates && (
+            <div className="star-note">
+              Gaia candidate {info.meta.planetCandidates.join(', ')}
+              <span className="star-note-detail">unconfirmed · Gaia DR4</span>
+            </div>
+          )}
+        </div>
+      )}
+
       <button
         type="button"
         className="button"
@@ -77,4 +111,32 @@ export function StarCard() {
       </button>
     </div>
   )
+}
+
+function Notes({ title, notes }: { title: string; notes: StarNote[] }) {
+  return (
+    <div className="star-notes">
+      <div className="star-notes-title">{title}</div>
+      {notes.map((note) => (
+        <div key={`${note.source}:${note.text}`} className="star-note">
+          {note.text}
+          <span className="star-note-detail">
+            {[note.periodDays !== undefined && `period ${formatPeriod(note.periodDays)}`, note.source]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function formatPeriod(days: number): string {
+  if (days < 1) return `${(days * 24).toFixed(1)} h`
+  if (days < 1000) return `${days < 10 ? days.toFixed(2) : Math.round(days)} d`
+  return `${(days / 365.25).toFixed(1)} yr`
+}
+
+function formatEarths(value: number): string {
+  return value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString()
 }

@@ -29,10 +29,12 @@ import {
   encodeFieldTier,
 } from '../src/lib/catalog-format.ts'
 import { visibilityFor } from '../src/lib/visibility.ts'
-import { MAX_SPEED_KM_S, clampVelocity } from '../src/lib/proper-motion.ts'
+import { MAX_SPEED_KM_S, clampVelocity, spaceVelocity } from '../src/lib/proper-motion.ts'
 import { indexColumns, num, splitCsvRow, str } from './csv.ts'
 import { collectConstellationHips, parseStellariumSkyCulture, type RawConstellation } from './constellations.ts'
+import { evalCubic, findSource, fitCubic, loadGaiaDr4, SkyIndex, type CubicFit } from './gaia-dr4.ts'
 import { GrowableFloat32 } from './growable.ts'
+import { loadStarExtras } from './star-extras.ts'
 import { ATTRIBUTION, OUT_DIR, RAW_DIR, SKY_CULTURES } from './sources.ts'
 
 const MAX_DISTANCE_PC = CATALOGUE_RADIUS_PC
@@ -46,9 +48,30 @@ const T1_MAG_LIMIT = 9.0
 /** Fallback colour when a star has neither a colour index nor a spectral type. */
 const DEFAULT_BV = 0.65
 
+/** Deep-field stars per file: ~25 MB, under GitHub's 50 MB warning. */
+const DEEP_PART_STARS = 2_500_000
+
+/**
+ * BP-RP range the photometric fit is trusted over. Colours outside it are
+ * clamped to the edge rather than extrapolated by a cubic.
+ */
+const BP_RP_MIN = -0.5
+const BP_RP_MAX = 4.0
+
+/**
+ * A DR4-only star this close to an AT-HYG star of similar brightness is that
+ * star under a new source_id, not a new one. The radius grows with proper
+ * motion to cover the epoch gap (Hipparcos J1991.25 to DR4 J2017.5, ~26 yr).
+ */
+const DUPLICATE_RADIUS_ARCSEC = 3
+const DUPLICATE_EPOCH_GAP_YR = 26
+const DUPLICATE_MAG_TOLERANCE = 1
+/** Fainter than any AT-HYG star, so no duplicate check is needed past it. */
+const DUPLICATE_CHECK_MAG_LIMIT = 13.5
+
 const REQUIRED_COLUMNS = [
-  'id', 'hip', 'hd', 'bayer', 'flam', 'con', 'proper',
-  'ra', 'dec', 'dist', 'x0', 'y0', 'z0', 'mag', 'absmag', 'ci', 'spect', 'vx', 'vy', 'vz',
+  'id', 'gaia', 'hip', 'hd', 'bayer', 'flam', 'con', 'proper',
+  'ra', 'dec', 'dist', 'dist_src', 'x0', 'y0', 'z0', 'mag', 'absmag', 'ci', 'rv', 'spect', 'vx', 'vy', 'vz',
 ]
 
 interface Tier {
@@ -121,6 +144,18 @@ async function main() {
     makeTier('faint field', 't2.bin', null, 'field', false),
   ]
 
+  console.log('Loading Gaia DR4…')
+  const dr4 = loadGaiaDr4()
+  console.log(`  ${dr4.count.toLocaleString()} DR4 sources\n`)
+  const extras = loadStarExtras()
+  /** DR4 sources already accounted for by an AT-HYG row. */
+  const claimed = new Uint8Array(dr4.count)
+  /** AT-HYG stars DR4 did not match by id, for the positional duplicate check. */
+  const unmatched = new SkyIndex()
+  const calibration = { bpRp: new GrowableFloat32(1 << 20), vMinusG: new GrowableFloat32(1 << 20), bv: new GrowableFloat32(1 << 20) }
+  const distanceChange = new GrowableFloat32(1 << 20)
+  const biggestNamedChanges: { name: string; before: number; after: number }[] = []
+
   const meta: StarMeta[] = []
   const hipToT0Index = new Map<number, number>()
 
@@ -135,6 +170,18 @@ async function main() {
     beyondRangeKeptForConstellation: 0,
     maxPositionDeviationPc: 0,
     velocityClamped: 0,
+    dr4Upgraded: 0,
+    dr4KeptHipparcos: 0,
+    dr4KeptUnreliable: 0,
+    dr4NoCounterpart: 0,
+    dr4RvFromAthyg: 0,
+    movedInside: 0,
+    movedOutside: 0,
+    deepAdded: 0,
+    deepDuplicate: 0,
+    deepUnreliable: 0,
+    deepBeyondRange: 0,
+    deepNoColour: 0,
   }
 
   let columns: Record<string, number> | undefined
@@ -156,22 +203,17 @@ async function main() {
 
     stats.rows++
 
-    const dist = num(fields[columns.dist])
-    if (dist === undefined || dist <= 0 || dist >= DISTANCE_SENTINEL_PC) {
+    const catalogueDist = num(fields[columns.dist])
+    let ra = num(fields[columns.ra])
+    let dec = num(fields[columns.dec])
+    if (
+      catalogueDist === undefined || catalogueDist <= 0 || catalogueDist >= DISTANCE_SENTINEL_PC ||
+      ra === undefined || dec === undefined
+    ) {
       stats.noDistance++
       continue
     }
-
-    const hip = num(fields[columns.hip])
-    const isConstellationStar = hip !== undefined && constellationHips.has(hip)
-
-    if (dist > MAX_DISTANCE_PC) {
-      if (!isConstellationStar) {
-        stats.beyondRange++
-        continue
-      }
-      stats.beyondRangeKeptForConstellation++
-    }
+    let dist = catalogueDist
 
     let mag = num(fields[columns.mag])
     let absMag = num(fields[columns.absmag])
@@ -179,19 +221,59 @@ async function main() {
       stats.noMagnitude++
       continue
     }
-    if (absMag === undefined) absMag = absoluteMagnitude(mag!, dist)
-    if (mag === undefined) mag = apparentMagnitude(absMag, dist)
+    if (mag === undefined) mag = apparentMagnitude(absMag!, catalogueDist)
 
-    const ra = num(fields[columns.ra])
-    const dec = num(fields[columns.dec])
-    if (ra === undefined || dec === undefined) {
-      stats.noDistance++
-      continue
+    // DR4 replaces the astrometry only where AT-HYG's own distance came from
+    // Gaia. Where it chose Hipparcos (mostly the very brightest stars, which
+    // Gaia saturates on) that choice stands.
+    const gaia = str(fields[columns.gaia])
+    const dr4Index = gaia ? findSource(dr4, BigInt(gaia)) : -1
+    if (dr4Index >= 0) claimed[dr4Index] = 1
+    const fromGaia = str(fields[columns.dist_src])?.startsWith('G_') === true
+    const upgrade = dr4Index >= 0 && fromGaia && dr4.unreliable[dr4Index] === 0
+
+    if (upgrade) {
+      ra = dr4.raDeg[dr4Index] / 15
+      dec = dr4.decDeg[dr4Index]
+      dist = 1000 / dr4.parallaxMas[dr4Index]
+      absMag = absoluteMagnitude(mag, dist)
+    } else if (absMag === undefined) {
+      absMag = absoluteMagnitude(mag, dist)
     }
+
+    const hip = num(fields[columns.hip])
+    const isConstellationStar = hip !== undefined && constellationHips.has(hip)
+
+    if (dist > MAX_DISTANCE_PC) {
+      if (catalogueDist <= MAX_DISTANCE_PC) stats.movedOutside++
+      if (!isConstellationStar) {
+        stats.beyondRange++
+        continue
+      }
+      stats.beyondRangeKeptForConstellation++
+    } else if (catalogueDist > MAX_DISTANCE_PC) {
+      stats.movedInside++
+    }
+
+    if (upgrade) {
+      stats.dr4Upgraded++
+      distanceChange.push((dist - catalogueDist) / catalogueDist)
+    }
+    if (gaia && fromGaia && dr4Index < 0) stats.dr4NoCounterpart++
+    if (dr4Index >= 0 && !fromGaia) stats.dr4KeptHipparcos++
+    if (dr4Index >= 0 && fromGaia && !upgrade) stats.dr4KeptUnreliable++
+
+    const ci0 = num(fields[columns.ci])
+    if (dr4Index >= 0 && ci0 !== undefined && Number.isFinite(dr4.bpRp[dr4Index])) {
+      calibration.bpRp.push(dr4.bpRp[dr4Index])
+      calibration.vMinusG.push(mag - dr4.gMag[dr4Index])
+      calibration.bv.push(ci0)
+    }
+    if (dr4Index < 0) unmatched.add(ra * 15, dec, mag)
 
     const spect = str(fields[columns.spect])
 
-    let ci = num(fields[columns.ci])
+    let ci = ci0
     if (ci === undefined) {
       ci = spectralTypeToBv(spect)
       if (ci === undefined) {
@@ -205,11 +287,12 @@ async function main() {
 
     const [x, y, z] = equatorialToCartesian(ra, dec, dist)
 
-    // Cross-check our trigonometry against the catalogue's own cartesian columns.
+    // Cross-check our trigonometry against the catalogue's own cartesian
+    // columns, which only still describe the star if DR4 left it alone.
     const x0 = num(fields[columns.x0])
     const y0 = num(fields[columns.y0])
     const z0 = num(fields[columns.z0])
-    if (x0 !== undefined && y0 !== undefined && z0 !== undefined) {
+    if (!upgrade && x0 !== undefined && y0 !== undefined && z0 !== undefined) {
       const deviation = Math.hypot(x - x0, y - y0, z - z0)
       if (deviation > stats.maxPositionDeviationPc) {
         stats.maxPositionDeviationPc = deviation
@@ -226,11 +309,16 @@ async function main() {
 
     tier.attributes.push(x, y, z, absMag, ci)
     if (tier.velocities) {
-      const [vx, vy, vz] = clampVelocity(
-        num(fields[columns.vx]) ?? 0,
-        num(fields[columns.vy]) ?? 0,
-        num(fields[columns.vz]) ?? 0,
-      )
+      let raw: Vec3 = [num(fields[columns.vx]) ?? 0, num(fields[columns.vy]) ?? 0, num(fields[columns.vz]) ?? 0]
+      if (upgrade && Number.isFinite(dr4.pmraMasYr[dr4Index]) && Number.isFinite(dr4.pmdecMasYr[dr4Index])) {
+        let rv = dr4.rvKmS[dr4Index]
+        if (!Number.isFinite(rv)) {
+          rv = num(fields[columns.rv]) ?? 0
+          stats.dr4RvFromAthyg++
+        }
+        raw = spaceVelocity(dr4.raDeg[dr4Index], dec, dist, dr4.pmraMasYr[dr4Index], dr4.pmdecMasYr[dr4Index], rv)
+      }
+      const [vx, vy, vz] = clampVelocity(...raw)
       if (Math.hypot(vx, vy, vz) >= MAX_SPEED_KM_S) stats.velocityClamped++
       tier.velocities.push(vx, vy, vz)
     }
@@ -249,6 +337,10 @@ async function main() {
 
       // Only stars carrying an identifier are worth a metadata row; the rest are
       // anonymous points that the UI describes from geometry alone.
+      if (upgrade && proper && Math.abs(dist - catalogueDist) / catalogueDist > 0.05) {
+        biggestNamedChanges.push({ name: proper, before: catalogueDist, after: dist })
+      }
+
       if (proper || bayer || flam || hip !== undefined || hd !== undefined) {
         meta.push({
           i: starIndex,
@@ -262,9 +354,47 @@ async function main() {
           ...(spect ? { spect } : {}),
           mag: Number(mag.toFixed(3)),
           dist: Number(dist.toFixed(4)),
+          ...extras.lookup(hip, gaia, hd),
         })
       }
     }
+  }
+
+  const vMinusG = fitCubic(calibration.bpRp.toTypedArray(), calibration.vMinusG.toTypedArray(), 0.5)
+  const bvFit = fitCubic(calibration.bpRp.toTypedArray(), calibration.bv.toTypedArray(), 0.3)
+
+  // Stars DR4 measured that AT-HYG does not carry: the deep field.
+  const deep = new GrowableFloat32(1 << 22)
+  for (let k = 0; k < dr4.count; k++) {
+    if (claimed[k]) continue
+    if (dr4.unreliable[k]) {
+      stats.deepUnreliable++
+      continue
+    }
+    const dist = 1000 / dr4.parallaxMas[k]
+    if (dist > MAX_DISTANCE_PC) {
+      stats.deepBeyondRange++
+      continue
+    }
+    if (!Number.isFinite(dr4.bpRp[k])) {
+      // Without a colour neither V nor B-V can be placed on AT-HYG's scale.
+      stats.deepNoColour++
+      continue
+    }
+
+    const colour = Math.min(Math.max(dr4.bpRp[k], BP_RP_MIN), BP_RP_MAX)
+    const v = dr4.gMag[k] + evalCubic(vMinusG.coefficients, colour)
+    const pmMasYr = Math.hypot(dr4.pmraMasYr[k] || 0, dr4.pmdecMasYr[k] || 0)
+    const radius = DUPLICATE_RADIUS_ARCSEC + (pmMasYr / 1000) * DUPLICATE_EPOCH_GAP_YR
+    if (v < DUPLICATE_CHECK_MAG_LIMIT && unmatched.hasMatch(dr4.raDeg[k], dr4.decDeg[k], v, radius, DUPLICATE_MAG_TOLERANCE)) {
+      stats.deepDuplicate++
+      continue
+    }
+
+    const [x, y, z] = equatorialToCartesian(dr4.raDeg[k] / 15, dr4.decDeg[k], dist)
+    const bv = Math.min(Math.max(evalCubic(bvFit.coefficients, colour), -0.4), 2.5)
+    deep.push(x, y, z, absoluteMagnitude(v, dist), bv)
+    stats.deepAdded++
   }
 
   // The modern set drives the summary report and stays the default culture.
@@ -283,6 +413,19 @@ async function main() {
   }
 
   fs.writeFileSync(path.join(OUT_DIR, 't0.meta.json'), JSON.stringify(meta))
+
+  for (const stale of fs.readdirSync(OUT_DIR).filter((file) => /^t3\.\d+\.bin$/.test(file))) {
+    fs.rmSync(path.join(OUT_DIR, stale))
+  }
+  const deepAttributes = deep.toTypedArray()
+  const deepFiles: string[] = []
+  for (let start = 0; start < stats.deepAdded; start += DEEP_PART_STARS) {
+    const end = Math.min(start + DEEP_PART_STARS, stats.deepAdded)
+    const file = `t3.${deepFiles.length}.bin`
+    const part = deepAttributes.subarray(start * 5, end * 5)
+    fs.writeFileSync(path.join(OUT_DIR, file), Buffer.from(encodeFieldTier(part)))
+    deepFiles.push(file)
+  }
 
   // One file per culture, loaded on demand. Chinese alone is 318 figures; there
   // is no reason to ship all of them to someone who only ever looks at Orion.
@@ -317,12 +460,57 @@ async function main() {
       file: tier.file,
       count: tier.count,
       magLimit: tier.magLimit,
+      bytes: fs.statSync(path.join(OUT_DIR, tier.file)).size,
     })),
+    deepField: {
+      name: 'Gaia DR4 deep field',
+      files: deepFiles,
+      count: stats.deepAdded,
+      bytes: deepFiles.reduce((sum, file) => sum + fs.statSync(path.join(OUT_DIR, file)).size, 0),
+    },
     cultures: shipped,
   }
   fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2))
 
   report(tiers, meta, constellations, stats)
+  reportDr4(stats, distanceChange.toTypedArray(), biggestNamedChanges, vMinusG, bvFit, deepFiles)
+  const c = extras.counts
+  console.log(`\nStar-card extras: ${c.companions} with companions, ${c.variability} variable, ${c.planetHosts} planet hosts, ${c.candidateHosts} Gaia planet-candidate hosts`)
+}
+
+function reportDr4(
+  stats: Record<string, number>,
+  distanceChange: Float32Array,
+  named: { name: string; before: number; after: number }[],
+  vMinusG: CubicFit,
+  bvFit: CubicFit,
+  deepFiles: string[],
+) {
+  // Signed median catches a systematic (zero-point) shift; the unsigned
+  // quantiles show how much individual stars moved.
+  const signed = Float32Array.from(distanceChange).sort()
+  const sorted = Float32Array.from(distanceChange, Math.abs).sort()
+  const pct = (q: number) => `${(sorted[Math.floor(q * (sorted.length - 1))] * 100).toFixed(1)}%`
+  const signedMedian = signed[Math.floor((signed.length - 1) / 2)] * 100
+  const n = (key: string) => stats[key].toLocaleString()
+
+  console.log('\nGaia DR4:')
+  console.log(`  upgraded to DR4 astrometry: ${n('dr4Upgraded')} (distance change median ${pct(0.5)}, 95th pct ${pct(0.95)}; signed median ${signedMedian >= 0 ? '+' : ''}${signedMedian.toFixed(2)}%)`)
+  console.log(`  kept at AT-HYG values (within range): ${n('dr4KeptHipparcos')} Hipparcos-sourced, ${n('dr4KeptUnreliable')} DR4-unreliable, ${n('dr4NoCounterpart')} with no usable DR4 parallax`)
+  console.log(`  upgraded but no DR4 radial velocity (AT-HYG's used): ${n('dr4RvFromAthyg')}`)
+  console.log(`  crossed the ${MAX_DISTANCE_PC} pc edge: ${n('movedInside')} moved inside, ${n('movedOutside')} moved outside`)
+  console.log(`  V-G fit:  ${vMinusG.coefficients.map((c) => c.toFixed(4)).join(', ')}  rms ${vMinusG.rms.toFixed(3)} mag over ${vMinusG.used.toLocaleString()} stars`)
+  console.log(`  B-V fit:  ${bvFit.coefficients.map((c) => c.toFixed(4)).join(', ')}  rms ${bvFit.rms.toFixed(3)} mag over ${bvFit.used.toLocaleString()} stars`)
+  console.log(`  deep field: ${n('deepAdded')} stars in ${deepFiles.length} parts`)
+  console.log(`    skipped: ${n('deepDuplicate')} duplicates of AT-HYG stars by position, ${n('deepUnreliable')} unreliable astrometry, ${n('deepBeyondRange')} beyond range, ${n('deepNoColour')} without BP-RP`)
+
+  named.sort((a, b) => Math.abs(b.after / b.before - 1) - Math.abs(a.after / a.before - 1))
+  if (named.length) {
+    console.log('  named stars whose distance moved most:')
+    for (const { name, before, after } of named.slice(0, 8)) {
+      console.log(`    ${name.padEnd(16)} ${before.toFixed(1).padStart(8)} -> ${after.toFixed(1).padStart(8)} pc`)
+    }
+  }
 }
 
 function buildConstellations(

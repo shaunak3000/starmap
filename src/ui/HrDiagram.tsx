@@ -4,6 +4,9 @@ import { FIELDS_PER_STAR } from '../lib/catalog-format.ts'
 import { fromHalf } from '../lib/half-float.ts'
 import { useStarmap } from '../state/store.ts'
 
+/** Faint-field stars plotted at most; the scatter's shape is set long before this. */
+const HR_FAINT_SAMPLE = 600_000
+
 /**
  * Hertzsprung–Russell diagram, brushable.
  *
@@ -42,7 +45,7 @@ interface Rect {
 
 export function HrDiagram() {
   const catalog = useStarmap((state) => state.catalog)
-  const fieldTier = useStarmap((state) => state.fieldTier)
+  const fieldTiers = useStarmap((state) => state.fieldTiers)
   const showFaintField = useStarmap((state) => state.showFaintField)
   const brush = useStarmap((state) => state.hrBrush)
   const setBrush = useStarmap((state) => state.setHrBrush)
@@ -77,9 +80,15 @@ export function HrDiagram() {
     }
 
     // Faint stars first so the bright, named ones sit on top.
-    if (showFaintField && fieldTier && fieldTier.kind === 'field') {
-      for (let i = 0; i < fieldTier.count; i += 3) {
-        plot(fromHalf(fieldTier.colorIndex[i]), fromHalf(fieldTier.absMag[i]), 0.1)
+    // Sampled to a fixed budget: with the DR4 deep field there are ~7M faint
+    // stars, and every third of them would be millions of canvas writes.
+    if (showFaintField && fieldTiers.length) {
+      const total = fieldTiers.reduce((sum, tier) => sum + tier.count, 0)
+      const stride = Math.max(3, Math.ceil(total / HR_FAINT_SAMPLE))
+      for (const tier of fieldTiers) {
+        for (let i = 0; i < tier.count; i += stride) {
+          plot(fromHalf(tier.colorIndex[i]), fromHalf(tier.absMag[i]), 0.1)
+        }
       }
     }
 
@@ -95,7 +104,7 @@ export function HrDiagram() {
     }
 
     return offscreen
-  }, [catalog, fieldTier, showFaintField])
+  }, [catalog, fieldTiers, showFaintField])
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current
