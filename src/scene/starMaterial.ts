@@ -67,6 +67,8 @@ const VERTEX_SHADER = /* glsl */ `
   uniform float uBrushStrength;
 
   const float MIN_VISIBLE_INTENSITY = 0.0005;
+  /** About 200 AU: closer than this you are inside that star's system, not looking at it. */
+  const float OWN_STAR_PC = 0.001;
 
   attribute float aAbsMag;
   attribute float aColorIndex;
@@ -142,7 +144,7 @@ const VERTEX_SHADER = /* glsl */ `
       intensity *= min(rawSize / uMaxSize, 12.0);
     }
 
-    if (distanceFromSun > uMaxDistancePc) {
+    if (distanceFromSun > uMaxDistancePc || length(truePosition.xyz) < OWN_STAR_PC) {
       // Push outside clip space; cheaper than a discard in the fragment stage.
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       size = 0.0;

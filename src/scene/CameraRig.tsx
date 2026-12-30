@@ -371,7 +371,11 @@ export function CameraRig() {
     // Position and range are optional: a view preset only changes the angle.
     if (focusRequest.position) state.target.set(...focusRequest.position)
     if (focusRequest.distance !== undefined) {
-      state.distance = Math.max(focusRequest.distance, MIN_DISTANCE_PC)
+      // Earth view stands exactly on the Sun. Anything else needs a little
+      // range to orbit about; 0.02 pc there parked the planetarium camera
+      // behind the Sun, which then blazed in the middle of every view.
+      const floor = useStarmap.getState().cameraMode === 'earth' ? 0 : MIN_DISTANCE_PC
+      state.distance = Math.max(focusRequest.distance, floor)
       if (focusRequest.distance > 0) lastOrbitDistance.current = state.distance
     }
 
@@ -413,9 +417,13 @@ export function CameraRig() {
   const poseRequest = useStarmap((state) => state.poseRequest)
   useEffect(() => {
     if (!poseRequest) return
+    // Earth view is always on the Sun; links made before that was enforced
+    // carry a 0.02 pc offset that would put the Sun back in the middle.
+    const onSun = poseRequest.mode === 'earth'
     for (const state of [desired.current, actual.current]) {
-      state.target.set(...poseRequest.target)
-      state.distance = poseRequest.distance
+      if (onSun) state.target.set(0, 0, 0)
+      else state.target.set(...poseRequest.target)
+      state.distance = onSun ? 0 : poseRequest.distance
       state.yaw = poseRequest.yaw
       state.pitch = poseRequest.pitch
       state.fov = poseRequest.fov

@@ -229,6 +229,11 @@ async function main() {
   const unzoomed = await fov()
   check('earth POV: a mouse wheel zooms', unzoomed > pinched * 2, `field of view ${unzoomed.toFixed(2)} deg`)
 
+  await page.evaluate(`window.__starmap.getState().resetView()`)
+  await page.waitForTimeout(2600)
+  const offSun = (await page.evaluate(`window.__starmap.getState().__camera.position.length()`)) as number
+  check('earth POV: reset stands exactly on the Sun', offSun < 1e-6, `camera ${offSun.toExponential(1)} pc from the Sun`)
+
   await page.evaluate(`window.__starmap.getState().set('cameraMode', 'orbit')`)
   await page.waitForTimeout(2000)
 
