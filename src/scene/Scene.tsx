@@ -10,6 +10,7 @@ import { LabelPlacer } from './LabelPlacer.tsx'
 import { Galaxy } from './Galaxy.tsx'
 import { Picking } from './Picking.tsx'
 import { SelectionMarker } from './SelectionMarker.tsx'
+import { Horizon } from './Horizon.tsx'
 import { StarField } from './StarField.tsx'
 import { Sun } from './Sun.tsx'
 import { frameMatrix } from './frame.ts'
@@ -69,6 +70,7 @@ export function Scene() {
         <ConstellationMembers />
         <SelectionMarker />
         <AxisGrid />
+        <Horizon />
       </group>
 
       {/* In planetarium mode you are standing on it, so the marker only gets in the way. */}

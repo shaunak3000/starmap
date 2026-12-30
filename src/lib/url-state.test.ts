@@ -6,8 +6,8 @@ const pose: CameraPose = {
   mode: 'orbit',
   target: [52.31, 190.07, 26.24],
   distance: 537.482,
-  yaw: 1.5708,
-  pitch: -0.2143,
+  // Exact in five decimals, so a full round trip can be compared with toEqual.
+  orientation: [0.5, -0.5, 0.5, 0.5],
   fov: 60,
 }
 
@@ -44,22 +44,33 @@ describe('round trip', () => {
     expect(restored.target[1]).toBeCloseTo(pose.target[1], 2)
     expect(restored.target[2]).toBeCloseTo(pose.target[2], 2)
     expect(restored.distance).toBeCloseTo(pose.distance, 3)
-    expect(restored.yaw).toBeCloseTo(pose.yaw, 4)
-    expect(restored.pitch).toBeCloseTo(pose.pitch, 4)
+    restored.orientation.forEach((value, i) => expect(value).toBeCloseTo(pose.orientation[i], 5))
   })
 
-  it('survives a full turn of yaw and extreme distances', () => {
+  it('survives an arbitrary orientation and extreme distances', () => {
+    const s = Math.sqrt(0.1)
     const extreme: CameraPose = {
       mode: 'orbit',
       target: [0, 0, 0],
       distance: 30000,
-      yaw: -12.566,
-      pitch: 1.5,
+      orientation: [s, 2 * s, -s, -Math.sqrt(1 - 6 * 0.1)],
       fov: 12,
     }
     const restored = roundTrip({ pose: extreme }).pose!
-    expect(restored.yaw).toBeCloseTo(extreme.yaw, 3)
+    restored.orientation.forEach((value, i) => expect(value).toBeCloseTo(extreme.orientation[i], 4))
     expect(restored.distance).toBeCloseTo(extreme.distance, 3)
+  })
+
+  it('still opens links from before quaternions, written as yaw and pitch', () => {
+    const old = decodeUrlState('#cam=earth,0,0,0,0,3.1416,0,60').pose!
+    // Yaw pi, pitch 0 looked down world -Z, upright: the identity orientation.
+    expect(Math.abs(old.orientation[3])).toBeCloseTo(1, 4)
+    expect(old.fov).toBe(60)
+  })
+
+  it('round-trips a hand-set location', () => {
+    const state: UrlState = { location: { latDeg: 18.52, lonDeg: 73.86 } }
+    expect(roundTrip(state)).toEqual(state)
   })
 })
 

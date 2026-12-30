@@ -1,4 +1,5 @@
 import { MAX_YEARS } from './proper-motion.ts'
+import { yawPitchToQuaternion } from './orientation.ts'
 import type { CameraPose } from '../state/store.ts'
 
 /**
@@ -23,6 +24,8 @@ export interface UrlState {
   unit?: 'pc' | 'ly'
   dissolve?: number
   years?: number
+  /** Earth view's observer, only when set by hand. */
+  location?: { latDeg: number; lonDeg: number }
   brush?: { ciMin: number; ciMax: number; magMin: number; magMax: number }
   layers?: {
     constellations?: boolean
@@ -63,15 +66,15 @@ function encodePose(pose: CameraPose): string {
     round(pose.target[1], 2),
     round(pose.target[2], 2),
     round(pose.distance, 3),
-    round(pose.yaw, 4),
-    round(pose.pitch, 4),
+    ...pose.orientation.map((value) => round(value, 5)),
     round(pose.fov, 1),
   ].join(',')
 }
 
 function decodePose(raw: string): CameraPose | undefined {
   const parts = raw.split(',')
-  if (parts.length !== 8) return undefined
+  // 10 parts carry an orientation quaternion; 8 are older links with yaw/pitch.
+  if (parts.length !== 10 && parts.length !== 8) return undefined
 
   const mode = parts[0]
   if (mode !== 'orbit' && mode !== 'fly' && mode !== 'earth') return undefined
@@ -79,13 +82,23 @@ function decodePose(raw: string): CameraPose | undefined {
   const numbers = parts.slice(1).map(Number)
   if (numbers.some((value) => !Number.isFinite(value))) return undefined
 
+  let orientation: [number, number, number, number]
+  if (parts.length === 10) {
+    const [x, y, z, w] = numbers.slice(4, 8)
+    const length = Math.hypot(x, y, z, w)
+    if (length < 1e-6) return undefined
+    orientation = [x / length, y / length, z / length, w / length]
+  } else {
+    const q = yawPitchToQuaternion(numbers[4], numbers[5])
+    orientation = [q.x, q.y, q.z, q.w]
+  }
+
   return {
     mode,
     target: [numbers[0], numbers[1], numbers[2]],
     distance: numbers[3],
-    yaw: numbers[4],
-    pitch: numbers[5],
-    fov: numbers[6],
+    orientation,
+    fov: numbers[numbers.length - 1],
   }
 }
 
@@ -100,6 +113,7 @@ export function encodeUrlState(state: UrlState): string {
   if (state.unit) params.set('u', state.unit)
   if (state.dissolve !== undefined) params.set('dep', String(round(state.dissolve, 2)))
   if (state.years !== undefined && state.years !== 0) params.set('yr', String(Math.round(state.years)))
+  if (state.location) params.set('loc', `${round(state.location.latDeg, 2)},${round(state.location.lonDeg, 2)}`)
   if (state.brush) {
     params.set(
       'hr',
@@ -164,6 +178,11 @@ export function decodeUrlState(hash: string): UrlState {
   if (years !== null) {
     const value = Number(years)
     if (Number.isFinite(value)) state.years = Math.min(Math.max(value, -MAX_YEARS), MAX_YEARS)
+  }
+
+  const loc = params.get('loc')?.split(',').map(Number)
+  if (loc?.length === 2 && loc.every(Number.isFinite) && Math.abs(loc[0]) <= 90 && Math.abs(loc[1]) <= 180) {
+    state.location = { latDeg: loc[0], lonDeg: loc[1] }
   }
 
   const hr = params.get('hr')

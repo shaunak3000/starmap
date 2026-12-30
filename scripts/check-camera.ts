@@ -234,6 +234,36 @@ async function main() {
   const offSun = (await page.evaluate(`window.__starmap.getState().__camera.position.length()`)) as number
   check('earth POV: reset stands exactly on the Sun', offSun < 1e-6, `camera ${offSun.toExponential(1)} pc from the Sun`)
 
+  /*
+   * The horizon stays level: after any number of drags, the camera's
+   * screen-right vectors all lie in one plane (the horizon), so any three of
+   * them are coplanar. A free tumble would roll right out of that plane.
+   */
+  const cameraAxis = (axis: 'right' | 'up') =>
+    page.evaluate(`(() => {
+      const THREE = window.__three
+      const c = window.__starmap.getState().__camera
+      return new THREE.Vector3(${axis === 'right' ? '1, 0, 0' : '0, 1, 0'}).applyQuaternion(c.quaternion).toArray()
+    })()`) as Promise<number[]>
+  const rights: number[][] = []
+  const drags: [number, number, number, number][] = [
+    [400, 300, 900, 650], [900, 200, 300, 600], [640, 700, 640, 100], [300, 400, 1000, 380], [700, 100, 500, 700],
+  ]
+  for (const [x1, y1, x2, y2] of drags) {
+    await page.mouse.move(x1, y1)
+    await page.mouse.down({ button: 'left' })
+    await page.mouse.move(x2, y2, { steps: 12 })
+    await page.mouse.up({ button: 'left' })
+    await settle()
+    rights.push(await cameraAxis('right'))
+  }
+  const [r1, r2, r3] = [rights[0], rights[2], rights[4]]
+  const det =
+    r1[0] * (r2[1] * r3[2] - r2[2] * r3[1]) -
+    r1[1] * (r2[0] * r3[2] - r2[2] * r3[0]) +
+    r1[2] * (r2[0] * r3[1] - r2[1] * r3[0])
+  check('earth POV: the horizon stays level through diagonal drags', Math.abs(det) < 1e-3, `coplanarity ${det.toExponential(1)}`)
+
   await page.evaluate(`window.__starmap.getState().set('cameraMode', 'orbit')`)
   await page.waitForTimeout(2000)
 
@@ -303,6 +333,22 @@ async function main() {
     panned.y - zoomedBack.y,
     panned.z - zoomedBack.z,
   )
+  /*
+   * Orbit tumbles freely: one long vertical drag carries the camera over the
+   * pole and on, so the view ends up upside down relative to where it began.
+   * A turntable stops at the pole and never gets there.
+   */
+  const upBefore = await cameraAxis('up')
+  await page.mouse.move(640, 60)
+  await page.mouse.down({ button: 'left' })
+  // 680 of 800 px is about 150 degrees: well past where a turntable stops.
+  await page.mouse.move(640, 740, { steps: 20 })
+  await page.mouse.up({ button: 'left' })
+  await settle()
+  const upAfter = await cameraAxis('up')
+  const flip = upBefore[0] * upAfter[0] + upBefore[1] * upAfter[1] + upBefore[2] * upAfter[2]
+  check('orbit: a long drag tumbles over the pole', flip < 0, `up vector turned to ${flip.toFixed(2)} of where it was`)
+
   check('right-drag pans the camera', panShift > zoomedBack.distance * 0.05, `moved ${panShift.toFixed(2)} pc`)
   check(
     'panning holds the viewing range',

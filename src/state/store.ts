@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { CATALOGUE_RADIUS_PC, type FieldTier } from '../lib/catalog-format.ts'
 import type { LabelCandidate } from '../scene/labels.ts'
+import { longitudeFromTimeZone } from '../lib/orientation.ts'
 import {
   DEFAULT_CULTURE,
   type LoadedCatalog,
@@ -69,10 +70,13 @@ export interface CameraPose {
   /** Focus point in catalogue coordinates. */
   target: [number, number, number]
   distance: number
-  yaw: number
-  pitch: number
+  /** World-space camera orientation quaternion [x, y, z, w]. */
+  orientation: [number, number, number, number]
   fov: number
 }
+
+/** The latitude the visibility notes already assume for northern viewers. */
+const DEFAULT_OBSERVER_LAT_DEG = 40
 
 export type DrawerId = 'view' | 'time' | 'layers' | 'figures' | 'display' | 'about'
 
@@ -142,6 +146,14 @@ interface StarmapState {
   cultureLoading: boolean
   /** Which hemisphere visibility summaries are quoted for. */
   viewerNorth: boolean
+  /** Where Earth view stands, for its horizon. */
+  observerLatDeg: number
+  observerLonDeg: number
+  /** True once the viewer has set a place, rather than the time-zone guess. */
+  observerSet: boolean
+  /** Draw the horizon and dim the ground in Earth view. */
+  showHorizon: boolean
+  setObserver: (latDeg: number, lonDeg: number) => void
   /** Metres-per-second equivalent for fly mode, in parsecs per second. */
   flySpeed: number
   /** Live camera distance from the Sun, mirrored out of the rig for the HUD. */
@@ -225,6 +237,18 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   skyCulture: DEFAULT_CULTURE,
   cultureLoading: false,
   viewerNorth: true,
+  observerLatDeg: DEFAULT_OBSERVER_LAT_DEG,
+  observerLonDeg: longitudeFromTimeZone(new Date()),
+  observerSet: false,
+  showHorizon: true,
+  setObserver: (latDeg, lonDeg) =>
+    set({
+      observerLatDeg: Math.max(-90, Math.min(90, latDeg)),
+      observerLonDeg: ((((lonDeg + 180) % 360) + 360) % 360) - 180,
+      observerSet: true,
+      // Visibility notes follow the hemisphere the viewer is standing in.
+      viewerNorth: latDeg >= 0,
+    }),
   flySpeed: 5,
   cameraDistancePc: 60,
   cameraPose: null,

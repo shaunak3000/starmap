@@ -37,6 +37,7 @@ export function useInitialUrlState() {
     if (initial.unit) store.set('unit', initial.unit)
     if (initial.dissolve !== undefined) store.set('dissolve', initial.dissolve)
     if (initial.years !== undefined) store.set('years', initial.years)
+    if (initial.location) store.setObserver(initial.location.latDeg, initial.location.lonDeg)
     if (initial.brush) {
       store.set('showHrDiagram', true)
       store.setHrBrush(initial.brush)
@@ -100,6 +101,7 @@ export function UrlSync() {
         ...(state.unit !== 'ly' ? { unit: state.unit } : {}),
         ...(state.dissolve !== 1 ? { dissolve: state.dissolve } : {}),
         ...(state.years !== 0 ? { years: state.years } : {}),
+        ...(state.observerSet ? { location: { latDeg: state.observerLatDeg, lonDeg: state.observerLonDeg } } : {}),
         ...(state.hrBrush ? { brush: state.hrBrush } : {}),
       }
 

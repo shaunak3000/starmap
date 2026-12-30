@@ -1103,6 +1103,50 @@
   color: var(--accent);
 }
 
+.horizon-tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(170, 205, 185, 0.85);
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
+  user-select: none;
+}
+
+.location-row {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-end;
+}
+
+.location-row .button {
+  flex: none;
+  width: auto;
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+}
+
+.location-row label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.56rem;
+  color: var(--fg-dim);
+  letter-spacing: 0.06em;
+}
+
+.location-row input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.3rem;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.25rem 0.35rem;
+}
+
 .hint {
   font-size: 0.66rem;
   color: var(--fg-dim);

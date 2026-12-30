@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MAX_YEARS, describeYear } from '../lib/proper-motion.ts'
 import { DISTANCE_FILTER_MAX_PC } from '../scene/StarField.tsx'
 import {
@@ -43,12 +44,14 @@ export function ViewControls() {
           </div>
           <p className="hint">
             {state.cameraMode === 'earth'
-              ? 'Drag or two-finger swipe to look around; pinch or mouse wheel zooms.'
+              ? 'Drag or two-finger swipe to look around; the horizon stays level. Pinch or mouse wheel zooms.'
               : state.cameraMode === 'fly'
                 ? 'WASD to move, Q/E up and down, Shift boosts. Right-drag pans.'
-                : 'Drag or two-finger swipe to orbit, right-drag pans; pinch or mouse wheel zooms toward the cursor.'}
+                : 'Drag or two-finger swipe to tumble freely, right-drag pans; pinch or mouse wheel zooms toward the cursor.'}
           </p>
         </Section>
+
+        <LocationControls />
 
         <Section title="Scale">
           <button type="button" className="button" onClick={() => state.startTour()}>
@@ -206,5 +209,81 @@ export function DisplayControls() {
           />
         </Section>
     </>
+  )
+}
+
+/** Formats a latitude or longitude the way people say it: 18.5°N, 73.9°E. */
+function formatCoordinate(value: number, positive: string, negative: string): string {
+  return `${Math.abs(value).toFixed(1)}°${value >= 0 ? positive : negative}`
+}
+
+/**
+ * Where Earth view stands, which sets its horizon. Until the viewer says, it
+ * is 40°N at a longitude guessed from the time zone. Location is asked of the
+ * browser only on a click, and never leaves the page except in a share link.
+ */
+function LocationControls() {
+  const lat = useStarmap((state) => state.observerLatDeg)
+  const lon = useStarmap((state) => state.observerLonDeg)
+  const isSet = useStarmap((state) => state.observerSet)
+  const setObserver = useStarmap((state) => state.setObserver)
+  const [draft, setDraft] = useState<{ lat: string; lon: string } | null>(null)
+  const [locating, setLocating] = useState<string | null>(null)
+
+  const commit = () => {
+    if (!draft) return
+    const nextLat = Number(draft.lat)
+    const nextLon = Number(draft.lon)
+    if (Number.isFinite(nextLat) && Number.isFinite(nextLon) && Math.abs(nextLat) <= 90) setObserver(nextLat, nextLon)
+    setDraft(null)
+  }
+
+  const locate = () => {
+    if (!navigator.geolocation) {
+      setLocating('This browser cannot share a location.')
+      return
+    }
+    setLocating('Asking the browser…')
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setObserver(position.coords.latitude, position.coords.longitude)
+        setLocating(null)
+      },
+      () => setLocating('Location was not shared.'),
+      { maximumAge: 600_000, timeout: 15_000 },
+    )
+  }
+
+  const field = (key: 'lat' | 'lon', value: number, label: string) => (
+    <label>
+      {key === 'lat' ? 'LAT' : 'LON'}
+      <input
+      aria-label={label}
+      inputMode="decimal"
+      value={draft ? draft[key] : value.toFixed(2)}
+      onFocus={() => setDraft({ lat: lat.toFixed(2), lon: lon.toFixed(2) })}
+      onChange={(event) => setDraft((d) => ({ ...(d ?? { lat: lat.toFixed(2), lon: lon.toFixed(2) }), [key]: event.target.value }))}
+      onBlur={commit}
+      onKeyDown={(event) => event.key === 'Enter' && (event.target as HTMLInputElement).blur()}
+      />
+    </label>
+  )
+
+  return (
+    <Section title="Where you stand">
+      <div className="location-row">
+        {field('lat', lat, 'Latitude, degrees north')}
+        {field('lon', lon, 'Longitude, degrees east')}
+        <button type="button" className="button ghost" onClick={locate}>
+          Locate me
+        </button>
+      </div>
+      <p className="hint">
+        {locating ??
+          `Earth view's horizon for ${formatCoordinate(lat, 'N', 'S')} ${formatCoordinate(lon, 'E', 'W')}, now${
+            isSet ? '' : ' (a guess from your time zone)'
+          }. Latitude, longitude in degrees; south and west negative.`}
+      </p>
+    </Section>
   )
 }

@@ -47,6 +47,11 @@ export function LayerControls() {
         onChange={(value) => state.set('showHrDiagram', value)}
       />
       <Toggle
+        label="Horizon (Earth view)"
+        checked={state.showHorizon}
+        onChange={(value) => state.set('showHorizon', value)}
+      />
+      <Toggle
         label="Isolate selection"
         checked={state.isolate}
         onChange={(value) => state.set('isolate', value)}

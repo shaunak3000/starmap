@@ -20,8 +20,7 @@ interface View {
   galaxy: boolean
   dissolve: number
   distance: number
-  yaw: number | null
-  pitch: number | null
+  orientation: number[] | null
 }
 
 const readView = `(() => {
@@ -34,8 +33,7 @@ const readView = `(() => {
     galaxy: s.showGalaxy,
     dissolve: s.dissolve,
     distance: Math.round(s.cameraDistancePc * 10) / 10,
-    yaw: s.cameraPose ? Math.round(s.cameraPose.yaw * 1000) / 1000 : null,
-    pitch: s.cameraPose ? Math.round(s.cameraPose.pitch * 1000) / 1000 : null,
+    orientation: s.cameraPose ? s.cameraPose.orientation.map((v) => Math.round(v * 1000) / 1000) : null,
   }
 })()`
 
@@ -96,11 +94,12 @@ async function main() {
     Math.abs(restored.distance - authored.distance) < Math.max(authored.distance * 0.02, 0.5),
     `${authored.distance} -> ${restored.distance} pc`,
   )
-  check(
-    'restores the heading',
-    restored.yaw !== null && authored.yaw !== null && Math.abs(restored.yaw - authored.yaw) < 0.01,
-    `${authored.yaw} -> ${restored.yaw}`,
-  )
+  // q and -q are the same orientation, hence the absolute dot product.
+  const headingDot =
+    restored.orientation && authored.orientation
+      ? Math.abs(restored.orientation.reduce((sum, v, i) => sum + v * authored.orientation![i], 0))
+      : 0
+  check('restores the heading', headingDot > 0.9999, `${authored.orientation} -> ${restored.orientation}`)
   check('a shared link suppresses the intro tour', await visitor.evaluate('window.__starmap.getState().tourStep === null'))
 
   // A culture swap has to survive too, since figure ids are culture-scoped.

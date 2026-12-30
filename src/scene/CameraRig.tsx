@@ -1,18 +1,31 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import {
+  type HorizonBasis,
+  azAltOf,
+  horizonBasis,
+  horizonRotation,
+  lookRotation,
+  zenithInCatalogue,
+} from '../lib/orientation.ts'
 import { useStarmap } from '../state/store.ts'
 import { frameMatrix } from './frame.ts'
 
 /**
  * One parameterisation drives all three camera modes:
  *
- *   position = target - dir(yaw, pitch) * distance
+ *   position = target - forward(orientation) * distance
  *
  * Orbit is `distance > 0` about a focus point; Earth POV is `distance == 0`
  * pinned to the Sun; fly is `distance == 0` with a target the keys can push
  * around. Because the modes differ only in which inputs are live, switching
- * between them is algebraically continuous — the camera never jumps.
+ * between them is continuous — the camera never jumps.
+ *
+ * Orientation is a quaternion, so Orbit and Fly tumble freely with no pole to
+ * get stuck on. Earth view instead keeps an azimuth and altitude against the
+ * observer's horizon and rebuilds a level orientation from them every frame,
+ * so however you drag, the horizon stays flat.
  */
 
 const MIN_DISTANCE_PC = 0.02
@@ -24,6 +37,8 @@ const MAX_FOV = 85
 const DEFAULT_FOV = 60
 /** Pinch deltas run ~1-10 per event against ~100 per wheel notch. */
 const PINCH_GAIN = 6
+/** Straight up or down, and no further. */
+const MAX_ALTITUDE_DEG = 90
 
 /**
  * Whether a wheel event is a trackpad scroll rather than a mouse wheel.
@@ -39,7 +54,6 @@ function isTrackpadScroll(event: WheelEvent): boolean {
   if (legacy !== undefined) return legacy !== 0 && legacy % 120 !== 0
   return event.deltaMode === 0
 }
-const PITCH_LIMIT = Math.PI / 2 - 0.001
 
 /** Exponential approach rates, in e-folds per second. */
 const ROTATE_DAMPING = 18
@@ -50,18 +64,17 @@ const FLIGHT_DAMPING = 5.5
 const FLIGHT_DURATION_MS = 1400
 
 interface RigState {
-  yaw: number
-  pitch: number
+  /** World-space camera orientation. */
+  orientation: THREE.Quaternion
   /** Focus point in catalogue (data-space) coordinates. */
   target: THREE.Vector3
   distance: number
   fov: number
 }
 
-function look(yaw: number, pitch: number, out: THREE.Vector3): THREE.Vector3 {
-  const cosPitch = Math.cos(pitch)
-  return out.set(cosPitch * Math.sin(yaw), Math.sin(pitch), cosPitch * Math.cos(yaw))
-}
+const FORWARD = new THREE.Vector3(0, 0, -1)
+const UP = new THREE.Vector3(0, 1, 0)
+const RIGHT = new THREE.Vector3(1, 0, 0)
 
 /** Frame-rate independent exponential approach. */
 function damp(current: number, goal: number, lambda: number, dt: number): number {
@@ -77,10 +90,9 @@ export function CameraRig() {
   const focusRequest = useStarmap((state) => state.focusRequest)
   const flySpeed = useStarmap((state) => state.flySpeed)
 
-  // Starting yaw of pi puts the camera on +z looking back at the Sun.
+  // The identity orientation looks down world -Z: catalogue +y, toward Orion.
   const initial = (): RigState => ({
-    yaw: Math.PI,
-    pitch: 0,
+    orientation: new THREE.Quaternion(),
     target: new THREE.Vector3(0, 0, 0),
     distance: 60,
     fov: DEFAULT_FOV,
@@ -88,6 +100,11 @@ export function CameraRig() {
 
   const desired = useRef<RigState>(initial())
   const actual = useRef<RigState>(initial())
+  /** Earth view's heading against the horizon, in degrees. */
+  const earth = useRef({ azDeg: 180, altDeg: 0 })
+
+  /** The opening view gets one chance to avoid staring into the ground. */
+  const firstEarthView = useRef(true)
 
   /** Distance to restore when leaving a zero-distance mode. */
   const lastOrbitDistance = useRef(60)
@@ -117,13 +134,38 @@ export function CameraRig() {
       move: new THREE.Vector3(),
       world: new THREE.Vector3(),
       ray: new THREE.Vector3(),
-      worldUp: new THREE.Vector3(0, 1, 0),
+      zenith: new THREE.Vector3(),
+      pole: new THREE.Vector3(),
+      turn: new THREE.Quaternion(),
     }),
     [],
   )
 
   const dataToWorld = useMemo(() => frameMatrix(frame), [frame])
   const worldToData = useMemo(() => dataToWorld.clone().invert(), [dataToWorld])
+  const dataToWorldRef = useRef(dataToWorld)
+  dataToWorldRef.current = dataToWorld
+
+  /** The observer's horizon right now, in world space. */
+  const basisRef = useRef<HorizonBasis | null>(null)
+  const currentBasis = (): HorizonBasis => {
+    const { observerLatDeg, observerLonDeg } = useStarmap.getState()
+    scratch.zenith
+      .set(...zenithInCatalogue(observerLatDeg, observerLonDeg, new Date()))
+      .transformDirection(dataToWorldRef.current)
+    scratch.pole.set(0, 0, 1).transformDirection(dataToWorldRef.current)
+    basisRef.current = horizonBasis(scratch.zenith, scratch.pole, basisRef.current ?? undefined)
+    return basisRef.current
+  }
+
+  /** Points Earth view along a world direction, keeping the horizon level. */
+  const faceInEarthView = (direction: THREE.Vector3) => {
+    const { azDeg, altDeg } = azAltOf(direction, currentBasis())
+    earth.current.altDeg = altDeg
+    // Azimuth is unbounded, so turn the short way rather than unwinding turns.
+    const turns = Math.round((earth.current.azDeg - azDeg) / 360)
+    earth.current.azDeg = azDeg + turns * 360
+  }
 
   // Pointer, wheel and key input.
   useEffect(() => {
@@ -138,25 +180,34 @@ export function CameraRig() {
 
     /** Turns the view as if the sky were grabbed and moved by (dx, dy) pixels. */
     const rotateBy = (dx: number, dy: number) => {
-      const state = desired.current
       // A full drag down the viewport turns 180 degrees, so the gesture means
       // the same thing on any window size. Field of view scales it too, so a
       // zoomed-in planetarium view tracks slowly.
-      const sensitivity =
-        (Math.PI / element.clientHeight) * (actual.current.fov / DEFAULT_FOV)
+      const sensitivity = (Math.PI / element.clientHeight) * (actual.current.fov / DEFAULT_FOV)
 
-      // Whatever you grab follows the mouse, in every mode. The arithmetic has
-      // to differ because orbit swings the camera *around* a target while
-      // Earth POV and fly pivot it in place: moving the camera right pushes
-      // the scene left, whereas turning in place pulls it right. Same felt
-      // behaviour, opposite sign.
+      if (modeRef.current === 'earth') {
+        // Grab the sky and it follows the mouse: dragging right turns the view
+        // left (west of where it was), dragging down tips it up.
+        const degrees = sensitivity * THREE.MathUtils.RAD2DEG
+        earth.current.azDeg -= dx * degrees
+        earth.current.altDeg = THREE.MathUtils.clamp(
+          earth.current.altDeg + dy * degrees,
+          -MAX_ALTITUDE_DEG,
+          MAX_ALTITUDE_DEG,
+        )
+        return
+      }
+
+      // Orbit swings the camera *around* the target while fly pivots it in
+      // place: moving the camera right pushes the scene left, whereas turning
+      // in place pulls it right. Same felt behaviour, opposite sign. Both turn
+      // about the camera's own axes, so nothing stops at a pole.
       const sign = modeRef.current === 'orbit' ? -1 : 1
-
-      state.yaw += dx * sensitivity * sign
-      state.pitch = Math.max(
-        -PITCH_LIMIT,
-        Math.min(PITCH_LIMIT, state.pitch + dy * sensitivity * sign),
-      )
+      const q = desired.current.orientation
+      scratch.up.copy(UP).applyQuaternion(q)
+      q.premultiply(scratch.turn.setFromAxisAngle(scratch.up, dx * sensitivity * sign))
+      scratch.right.copy(RIGHT).applyQuaternion(q)
+      q.premultiply(scratch.turn.setFromAxisAngle(scratch.right, dy * sensitivity * sign)).normalize()
     }
 
     const onPointerDown = (event: PointerEvent) => {
@@ -189,10 +240,9 @@ export function CameraRig() {
       lastX = event.clientX
       lastY = event.clientY
 
-      const state = desired.current
-
       if (drag === 'rotate') {
         rotateBy(dx, dy)
+        flightUntil.current = 0
         return
       }
 
@@ -203,9 +253,8 @@ export function CameraRig() {
       const worldPerPixel =
         (2 * depth * Math.tan((actual.current.fov * Math.PI) / 360)) / element.clientHeight
 
-      look(actual.current.yaw, actual.current.pitch, scratch.dir)
-      scratch.right.crossVectors(scratch.dir, scratch.worldUp).normalize()
-      scratch.up.crossVectors(scratch.right, scratch.dir).normalize()
+      scratch.right.copy(RIGHT).applyQuaternion(actual.current.orientation)
+      scratch.up.copy(UP).applyQuaternion(actual.current.orientation)
 
       scratch.move
         .set(0, 0, 0)
@@ -213,7 +262,7 @@ export function CameraRig() {
         .addScaledVector(scratch.up, dy * worldPerPixel)
         .applyMatrix4(worldToData)
 
-      state.target.add(scratch.move)
+      desired.current.target.add(scratch.move)
       // Hand input should not inherit a flight's slow damping.
       flightUntil.current = 0
     }
@@ -280,7 +329,7 @@ export function CameraRig() {
         .sub(view.position)
         .normalize()
 
-      look(actual.current.yaw, actual.current.pitch, scratch.dir)
+      scratch.dir.copy(FORWARD).applyQuaternion(actual.current.orientation)
       scratch.move
         .copy(scratch.ray)
         .sub(scratch.dir)
@@ -334,33 +383,38 @@ export function CameraRig() {
        * toward the old focus point is the same direction as looking at it.
        */
       if (state.target.lengthSq() > 1e-6) {
-        scratch.dir.copy(state.target).applyMatrix4(dataToWorld).normalize()
-        state.pitch = Math.max(
-          -PITCH_LIMIT,
-          Math.min(PITCH_LIMIT, Math.asin(THREE.MathUtils.clamp(scratch.dir.y, -1, 1))),
-        )
+        faceInEarthView(scratch.dir.copy(state.target).applyMatrix4(dataToWorld).normalize())
+      } else {
+        faceInEarthView(scratch.dir.copy(FORWARD).applyQuaternion(actual.current.orientation))
+      }
 
-        const heading = Math.atan2(scratch.dir.x, scratch.dir.z)
-        // Yaw is unbounded, so turn the short way rather than unwinding turns.
-        const turns = Math.round((actual.current.yaw - heading) / (Math.PI * 2))
-        state.yaw = heading + turns * Math.PI * 2
+      // The opening heading is Orion, which spends half the year below the
+      // horizon. Rather than open on a dimmed patch of ground, face the
+      // equator-ward sky, whatever is up there now. A shared link's pose is
+      // restored after this and wins.
+      if (firstEarthView.current) {
+        firstEarthView.current = false
+        if (earth.current.altDeg < 5) {
+          earth.current.azDeg = useStarmap.getState().observerLatDeg >= 0 ? 180 : 0
+          earth.current.altDeg = 20
+        }
       }
 
       state.target.set(0, 0, 0)
       state.distance = 0
     } else if (cameraMode === 'fly') {
       // Hand the current eye position to the target so the view holds still.
-      look(actual.current.yaw, actual.current.pitch, scratch.dir)
+      scratch.dir.copy(FORWARD).applyQuaternion(actual.current.orientation)
       state.target
         .copy(actual.current.target)
-        .addScaledVector(scratch.dir, -actual.current.distance)
+        .addScaledVector(scratch.dir.applyMatrix4(worldToData), -actual.current.distance)
       state.distance = 0
       state.fov = DEFAULT_FOV
     } else {
       state.distance = Math.max(lastOrbitDistance.current, MIN_DISTANCE_PC)
       state.fov = DEFAULT_FOV
     }
-  }, [cameraMode, scratch, dataToWorld])
+  }, [cameraMode, scratch, dataToWorld, worldToData])
 
   // Travel requests from search, star selection and constellation focus.
   useEffect(() => {
@@ -368,13 +422,19 @@ export function CameraRig() {
     const state = desired.current
     flightUntil.current = performance.now() + FLIGHT_DURATION_MS
 
+    // Travelling somewhere implies wanting to look at it, so leave the
+    // origin-locked planetarium view rather than silently ignoring the request.
+    // A bare angle change is not travel, so it leaves the mode alone.
+    const goingSomewhere = focusRequest.position !== undefined && (focusRequest.distance ?? 0) > 0
+    const inEarthView = useStarmap.getState().cameraMode === 'earth' && !goingSomewhere
+
     // Position and range are optional: a view preset only changes the angle.
     if (focusRequest.position) state.target.set(...focusRequest.position)
     if (focusRequest.distance !== undefined) {
       // Earth view stands exactly on the Sun. Anything else needs a little
       // range to orbit about; 0.02 pc there parked the planetarium camera
       // behind the Sun, which then blazed in the middle of every view.
-      const floor = useStarmap.getState().cameraMode === 'earth' ? 0 : MIN_DISTANCE_PC
+      const floor = inEarthView ? 0 : MIN_DISTANCE_PC
       state.distance = Math.max(focusRequest.distance, floor)
       if (focusRequest.distance > 0) lastOrbitDistance.current = state.distance
     }
@@ -382,28 +442,18 @@ export function CameraRig() {
     if (focusRequest.lookFrom) {
       // The request names where the camera should stand relative to the target;
       // the rig stores the direction it looks, which is the opposite.
-      scratch.dir
-        .set(...focusRequest.lookFrom)
-        .applyMatrix4(dataToWorld)
-        .normalize()
-        .negate()
+      scratch.dir.set(...focusRequest.lookFrom).applyMatrix4(dataToWorld).normalize().negate()
 
-      state.yaw = Math.atan2(scratch.dir.x, scratch.dir.z)
-      state.pitch = Math.max(
-        -PITCH_LIMIT,
-        Math.min(PITCH_LIMIT, Math.asin(THREE.MathUtils.clamp(scratch.dir.y, -1, 1))),
-      )
-
-      // Yaw is unbounded, so approach the requested heading the short way round
-      // rather than unwinding several turns.
-      const turns = Math.round((actual.current.yaw - state.yaw) / (Math.PI * 2))
-      state.yaw += turns * Math.PI * 2
+      if (inEarthView) {
+        faceInEarthView(scratch.dir)
+      } else {
+        // Keep whatever is screen-up now, as far as the new heading allows,
+        // so a flight does not also roll the view.
+        scratch.up.copy(UP).applyQuaternion(state.orientation)
+        lookRotation(scratch.dir, scratch.up, state.orientation)
+      }
     }
 
-    // Travelling somewhere implies wanting to look at it, so leave the
-    // origin-locked planetarium view rather than silently ignoring the request.
-    // A bare angle change is not travel, so it leaves the mode alone.
-    const goingSomewhere = focusRequest.position !== undefined && (focusRequest.distance ?? 0) > 0
     if (goingSomewhere && useStarmap.getState().cameraMode === 'earth') {
       useStarmap.setState({ cameraMode: 'orbit' })
     }
@@ -420,12 +470,18 @@ export function CameraRig() {
     // Earth view is always on the Sun; links made before that was enforced
     // carry a 0.02 pc offset that would put the Sun back in the middle.
     const onSun = poseRequest.mode === 'earth'
+    const orientation = new THREE.Quaternion(...poseRequest.orientation)
+    if (onSun) {
+      // A shared Earth view means the same patch of sky, levelled against the
+      // horizon of whoever opens it.
+      faceInEarthView(scratch.dir.copy(FORWARD).applyQuaternion(orientation))
+      horizonRotation(earth.current.azDeg, earth.current.altDeg, currentBasis(), orientation)
+    }
     for (const state of [desired.current, actual.current]) {
       if (onSun) state.target.set(0, 0, 0)
       else state.target.set(...poseRequest.target)
       state.distance = onSun ? 0 : poseRequest.distance
-      state.yaw = poseRequest.yaw
-      state.pitch = poseRequest.pitch
+      state.orientation.copy(orientation)
       state.fov = poseRequest.fov
     }
     if (poseRequest.distance > 0) lastOrbitDistance.current = poseRequest.distance
@@ -442,6 +498,12 @@ export function CameraRig() {
     const moveDamping = flying ? FLIGHT_DAMPING : TARGET_DAMPING
     const zoomDamping = flying ? FLIGHT_DAMPING : DISTANCE_DAMPING
 
+    // Rebuilt every frame: the horizon turns with the clock, and dragging only
+    // ever changes azimuth and altitude, so the view cannot roll.
+    if (cameraMode === 'earth') {
+      horizonRotation(earth.current.azDeg, earth.current.altDeg, currentBasis(), goal.orientation)
+    }
+
     if (cameraMode === 'fly') {
       const pressed = keys.current
       const forward = (pressed.has('KeyW') ? 1 : 0) - (pressed.has('KeyS') ? 1 : 0)
@@ -450,9 +512,9 @@ export function CameraRig() {
         (pressed.has('KeyE') || pressed.has('Space') ? 1 : 0) - (pressed.has('KeyQ') ? 1 : 0)
 
       if (forward || strafe || rise) {
-        look(goal.yaw, goal.pitch, scratch.dir)
-        scratch.right.crossVectors(scratch.dir, scratch.worldUp).normalize()
-        scratch.up.crossVectors(scratch.right, scratch.dir).normalize()
+        scratch.dir.copy(FORWARD).applyQuaternion(goal.orientation)
+        scratch.right.copy(RIGHT).applyQuaternion(goal.orientation)
+        scratch.up.copy(UP).applyQuaternion(goal.orientation)
 
         const boost = pressed.has('ShiftLeft') || pressed.has('ShiftRight') ? 6 : 1
         const step = speedRef.current * boost * dt
@@ -472,8 +534,7 @@ export function CameraRig() {
       }
     }
 
-    now.yaw = damp(now.yaw, goal.yaw, ROTATE_DAMPING, dt)
-    now.pitch = damp(now.pitch, goal.pitch, ROTATE_DAMPING, dt)
+    now.orientation.slerp(goal.orientation, 1 - Math.exp(-ROTATE_DAMPING * dt))
     now.fov = damp(now.fov, goal.fov, DISTANCE_DAMPING, dt)
 
     // Distance is interpolated in log space so a trip from 30 kpc to 0.5 pc
@@ -485,15 +546,11 @@ export function CameraRig() {
 
     now.target.lerp(goal.target, 1 - Math.exp(-moveDamping * dt))
 
-    look(now.yaw, now.pitch, scratch.dir)
+    scratch.dir.copy(FORWARD).applyQuaternion(now.orientation)
     scratch.world.copy(now.target).applyMatrix4(dataToWorld)
 
     camera.position.copy(scratch.world).addScaledVector(scratch.dir, -now.distance)
-    camera.lookAt(
-      camera.position.x + scratch.dir.x,
-      camera.position.y + scratch.dir.y,
-      camera.position.z + scratch.dir.z,
-    )
+    camera.quaternion.copy(now.orientation)
 
     // Both planes track the scale being viewed: standing 0.05 pc from a star
     // needs a tiny near plane, while a 30 kpc overview needs a far plane past
@@ -510,7 +567,10 @@ export function CameraRig() {
 
     const distanceFromSun = camera.position.length()
     const reported = useStarmap.getState().cameraDistancePc
-    if (Math.abs(distanceFromSun - reported) > Math.max(reported * 0.01, 0.005)) {
+    if (
+      Math.abs(distanceFromSun - reported) > Math.max(reported * 0.01, 0.005) ||
+      (distanceFromSun === 0 && reported !== 0)
+    ) {
       useStarmap.setState({ cameraDistancePc: distanceFromSun })
     }
 
@@ -526,28 +586,26 @@ export function CameraRig() {
    */
   function publishPose(current: RigState, goal: RigState) {
     const settled =
-      Math.abs(current.yaw - goal.yaw) < 1e-3 &&
-      Math.abs(current.pitch - goal.pitch) < 1e-3 &&
+      current.orientation.angleTo(goal.orientation) < 1e-3 &&
       Math.abs(current.distance - goal.distance) < Math.max(goal.distance * 1e-3, 1e-4) &&
       current.target.distanceToSquared(goal.target) < 1e-6
 
     if (!settled) return
 
     const previous = useStarmap.getState().cameraPose
+    const { x, y, z, w } = current.orientation
     const pose = {
       mode: modeRef.current,
       target: [current.target.x, current.target.y, current.target.z] as [number, number, number],
       distance: current.distance,
-      yaw: current.yaw,
-      pitch: current.pitch,
+      orientation: [x, y, z, w] as [number, number, number, number],
       fov: current.fov,
     }
 
     if (
       previous &&
       previous.mode === pose.mode &&
-      Math.abs(previous.yaw - pose.yaw) < 1e-3 &&
-      Math.abs(previous.pitch - pose.pitch) < 1e-3 &&
+      new THREE.Quaternion(...previous.orientation).angleTo(current.orientation) < 1e-3 &&
       Math.abs(previous.distance - pose.distance) < Math.max(pose.distance * 1e-3, 1e-4) &&
       Math.abs(previous.target[0] - pose.target[0]) < 1e-3 &&
       Math.abs(previous.target[1] - pose.target[1]) < 1e-3 &&

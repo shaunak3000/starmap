@@ -82,6 +82,12 @@ the hash it wrote, so none of them is a link nobody has opened.
 - **A brushable HR diagram.** Drag a box around the giant branch or the main
   sequence and everything outside it dims in the sky, so a population picked out
   by physics can be seen in space.
+- **A real horizon in Earth view.** The view is levelled against the horizon
+  for your place and the current time (40°N and a time-zone guess until you
+  set it, or ask the browser once), with the ground dimmed rather than hidden
+  and the compass points marked. Orbit and Fly tumble freely, with no pole to
+  stop at. Standing on the Sun and standing on Earth show the same stars, so
+  Earth view stands exactly on the Sun and does not draw it.
 - **An icon rail instead of sidebars.** View, Time, Layers, Figures, Display
   and About each open one drawer beside the rail; with none open the sky has
   the whole screen, which is what a small laptop needs. Esc or the icon again
