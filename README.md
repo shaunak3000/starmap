@@ -82,9 +82,10 @@ the hash it wrote, so none of them is a link nobody has opened.
 - **A brushable HR diagram.** Drag a box around the giant branch or the main
   sequence and everything outside it dims in the sky, so a population picked out
   by physics can be seen in space.
-- **Hide sidebars**, a switch in the top bar. Both columns slide away and the
-  sky fills the frame; a handle at each edge brings them back, sized for a
-  finger rather than a cursor. The choice is remembered for the next visit.
+- **An icon rail instead of sidebars.** View, Time, Layers, Figures, Display
+  and About each open one drawer beside the rail; with none open the sky has
+  the whole screen, which is what a small laptop needs. Esc or the icon again
+  closes it, and the buttons are sized for a finger.
 - **Shareable views** — the address bar tracks culture, figure, camera, layers,
   frame and epoch, so any view can be sent as a link and survives a refresh.
 
@@ -155,7 +156,7 @@ gitignored and fully reproducible.
 npm test             # unit tests
 npm run check:camera # drives real pointer/wheel input at a running dev server
 npm run check:links  # proves a shared link restores the view it captured
-npm run check:panels # drives real pointer and touch input at the sidebar switch
+npm run check:panels # drives real pointer, keyboard and touch input at the icon rail
 npm run build        # production bundle
 ```
 

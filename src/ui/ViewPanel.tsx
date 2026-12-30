@@ -12,21 +12,14 @@ import { ShareButton } from './ShareButton.tsx'
 import { formatDistance } from './format.ts'
 
 /**
- * Left panel: everything about *how* you are looking. Kept short enough to fit
- * a laptop viewport without scrolling — hunting for a control you know is there
- * costs more than the words saved by explaining it.
+ * Drawer contents for everything about *how* you are looking: where from
+ * (View), when (Time) and how the stars are drawn (Display).
  */
-export function ViewPanel({ open = true }: { open?: boolean }) {
+export function ViewControls() {
   const state = useStarmap()
 
   return (
-    <aside className={`panel-left panel${open ? '' : ' is-hidden'}`}>
-      <div className="panel-scroll">
-        <div className="brand">
-          <span className="brand-name">starmap</span>
-          <span className="brand-sub">1 kpc</span>
-        </div>
-
+    <>
         <Section title="Viewpoint">
           <Segmented<CameraMode>
             value={state.cameraMode}
@@ -76,7 +69,15 @@ export function ViewPanel({ open = true }: { open?: boolean }) {
             be sent as a link.
           </p>
         </Section>
+    </>
+  )
+}
 
+export function TimeControls() {
+  const state = useStarmap()
+
+  return (
+    <>
         <Section title="Time">
           <Slider
             label="Epoch"
@@ -135,7 +136,15 @@ export function ViewPanel({ open = true }: { open?: boolean }) {
             constellations assume. Identical from Earth, nowhere else.
           </p>
         </Section>
+    </>
+  )
+}
 
+export function DisplayControls() {
+  const state = useStarmap()
+
+  return (
+    <>
         <Section title="Stars">
           <Segmented<SizeMode>
             value={state.sizeMode}
@@ -196,7 +205,6 @@ export function ViewPanel({ open = true }: { open?: boolean }) {
             ]}
           />
         </Section>
-      </div>
-    </aside>
+    </>
   )
 }

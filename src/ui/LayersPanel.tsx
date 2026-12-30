@@ -15,12 +15,65 @@ function faintFieldMegabytes(manifest: CatalogManifest | undefined): number {
 /** Compact month labels for the figure list. */
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
+/** Drawer contents: what is drawn. */
+export function LayerControls() {
+  const state = useStarmap()
+
+  return (
+    <Section title="Layers">
+      <Toggle
+        label="Constellations"
+        checked={state.showConstellations}
+        onChange={(value) => state.set('showConstellations', value)}
+      />
+      <Toggle
+        label="Distance labels"
+        checked={state.showLabels}
+        onChange={(value) => state.set('showLabels', value)}
+      />
+      <Toggle
+        label="XYZ grid"
+        checked={state.showGrid}
+        onChange={(value) => state.set('showGrid', value)}
+      />
+      <Toggle
+        label="Milky Way (model)"
+        checked={state.showGalaxy}
+        onChange={(value) => state.set('showGalaxy', value)}
+      />
+      <Toggle
+        label="HR diagram"
+        checked={state.showHrDiagram}
+        onChange={(value) => state.set('showHrDiagram', value)}
+      />
+      <Toggle
+        label="Isolate selection"
+        checked={state.isolate}
+        onChange={(value) => state.set('isolate', value)}
+      />
+      <Toggle
+        label={
+          state.fieldLoading
+            ? 'Faint field (loading…)'
+            : `Faint field${state.fieldTiers.length ? '' : ` (+${faintFieldMegabytes(state.catalog?.manifest)} MB)`}`
+        }
+        checked={state.showFaintField}
+        disabled={state.fieldLoading}
+        onChange={(value) => {
+          if (value) void state.enableFaintField()
+          else state.set('showFaintField', false)
+        }}
+      />
+    </Section>
+  )
+}
+
 /**
- * Right panel: what is drawn, and which figure is being examined. The figure
- * list is the one thing here that genuinely cannot fit on screen at 88 entries,
- * so it gets its own scroll region and the rest stays fixed around it.
+ * Drawer contents: which sky culture, and which of its figures is being
+ * examined. The figure list is the one thing that cannot fit at 88 entries, so
+ * it fills the drawer's remaining height and scrolls within itself.
  */
-export function LayersPanel({ open = true }: { open?: boolean }) {
+export function FigureControls() {
   const state = useStarmap()
   const [filter, setFilter] = useState('')
 
@@ -42,132 +95,104 @@ export function LayersPanel({ open = true }: { open?: boolean }) {
   const activeCulture = cultures.find((c) => c.id === state.skyCulture)
 
   return (
-    <aside className={`panel-right panel${open ? '' : ' is-hidden'}`}>
-      <div className="panel-fixed">
-        <Section title="Layers">
-          <Toggle
-            label="Constellations"
-            checked={state.showConstellations}
-            onChange={(value) => state.set('showConstellations', value)}
-          />
-          <Toggle
-            label="Distance labels"
-            checked={state.showLabels}
-            onChange={(value) => state.set('showLabels', value)}
-          />
-          <Toggle
-            label="XYZ grid"
-            checked={state.showGrid}
-            onChange={(value) => state.set('showGrid', value)}
-          />
-          <Toggle
-            label="Milky Way (model)"
-            checked={state.showGalaxy}
-            onChange={(value) => state.set('showGalaxy', value)}
-          />
-          <Toggle
-            label="HR diagram"
-            checked={state.showHrDiagram}
-            onChange={(value) => state.set('showHrDiagram', value)}
-          />
-          <Toggle
-            label="Isolate selection"
-            checked={state.isolate}
-            onChange={(value) => state.set('isolate', value)}
-          />
-          <Toggle
-            label={
-              state.fieldLoading
-                ? 'Faint field (loading…)'
-                : `Faint field${state.fieldTiers.length ? '' : ` (+${faintFieldMegabytes(state.catalog?.manifest)} MB)`}`
-            }
-            checked={state.showFaintField}
-            disabled={state.fieldLoading}
-            onChange={(value) => {
-              if (value) void state.enableFaintField()
-              else state.set('showFaintField', false)
-            }}
-          />
-        </Section>
-      </div>
+    <div className="figure-controls">
+      <p className="section-title">Sky culture</p>
+      <select
+        className="culture-select"
+        value={state.skyCulture}
+        disabled={state.cultureLoading}
+        onChange={(event) => void state.setSkyCulture(event.target.value)}
+      >
+        {cultures.map((culture) => (
+          <option key={culture.id} value={culture.id}>
+            {culture.label} · {culture.constellationCount}
+          </option>
+        ))}
+      </select>
+      {activeCulture && <p className="hint culture-note">{activeCulture.note}</p>}
 
-      <div className="panel-flex">
-        <p className="section-title">Sky culture</p>
-        <select
-          className="culture-select"
-          value={state.skyCulture}
-          disabled={state.cultureLoading}
-          onChange={(event) => void state.setSkyCulture(event.target.value)}
-        >
-          {cultures.map((culture) => (
-            <option key={culture.id} value={culture.id}>
-              {culture.label} · {culture.constellationCount}
-            </option>
-          ))}
-        </select>
-        {activeCulture && <p className="hint culture-note">{activeCulture.note}</p>}
-
-        <p className="section-title culture-list-title">
-          Figures ({constellations.length})
-        </p>
-        <input
-          className="constellation-search"
-          placeholder="Filter figures…"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-        />
-        <div className="constellation-list">
-          {constellations.map((constellation) => (
-            <button
-              key={constellation.id}
-              type="button"
-              className="constellation-row"
-              aria-pressed={state.activeConstellation === constellation.id}
-              onClick={() => state.revealConstellation(constellation.id)}
-              title={[
-                constellation.english,
-                constellation.pronounce,
-                describeVisibility(constellation.visibility, state.viewerNorth),
-                `${formatDistance(constellation.nearestPc, state.unit)} – ${formatDistance(constellation.farthestPc, state.unit)}`,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            >
-              <span className="constellation-name">
-                {constellation.name}
-                {constellation.pronounce && constellation.pronounce !== constellation.name && (
-                  <span className="constellation-pronounce">{constellation.pronounce}</span>
-                )}
-              </span>
-              <span className="constellation-spread">
-                {MONTH_ABBR[constellation.visibility.bestMonth - 1]}
-                {constellation.visibility.hemisphere !== 'both' && (
-                  <span className="constellation-hemi">
-                    {constellation.visibility.hemisphere === 'northern' ? 'N' : 'S'}
-                  </span>
-                )}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="panel-fixed">
-        {state.activeConstellation && (
+      <p className="section-title culture-list-title">Figures ({constellations.length})</p>
+      <input
+        className="constellation-search"
+        placeholder="Filter figures…"
+        value={filter}
+        onChange={(event) => setFilter(event.target.value)}
+      />
+      <div className="constellation-list">
+        {constellations.map((constellation) => (
           <button
+            key={constellation.id}
             type="button"
-            className="button ghost"
-            onClick={() => state.setActiveConstellation(null)}
+            className="constellation-row"
+            aria-pressed={state.activeConstellation === constellation.id}
+            onClick={() => state.revealConstellation(constellation.id)}
+            title={[
+              constellation.english,
+              constellation.pronounce,
+              describeVisibility(constellation.visibility, state.viewerNorth),
+              `${formatDistance(constellation.nearestPc, state.unit)} – ${formatDistance(constellation.farthestPc, state.unit)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           >
-            Clear selection
+            <span className="constellation-name">
+              {constellation.name}
+              {constellation.pronounce && constellation.pronounce !== constellation.name && (
+                <span className="constellation-pronounce">{constellation.pronounce}</span>
+              )}
+            </span>
+            <span className="constellation-spread">
+              {MONTH_ABBR[constellation.visibility.bestMonth - 1]}
+              {constellation.visibility.hemisphere !== 'both' && (
+                <span className="constellation-hemi">
+                  {constellation.visibility.hemisphere === 'northern' ? 'N' : 'S'}
+                </span>
+              )}
+            </span>
           </button>
-        )}
-        <p className="credit">
-          AT-HYG v4 with Gaia DR4 astrometry, real to 1,000 pc. Star notes from
-          Hipparcos, Gaia DR4 and the NASA Exoplanet Archive; deep-sky list from
-          OpenNGC. The Milky Way layer is a model: arms from Reid et al. (2019).
-        </p>
+        ))}
       </div>
-    </aside>
+
+      {state.activeConstellation && (
+        <button type="button" className="button ghost" onClick={() => state.setActiveConstellation(null)}>
+          Clear selection
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Drawer contents: what the map is made of, with every source's licence. */
+export function AboutControls() {
+  const sources = useStarmap((state) => state.catalog?.manifest.sources ?? [])
+
+  return (
+    <>
+      <div className="brand">
+        <span className="brand-name">starmap</span>
+        <span className="brand-sub">1 kpc</span>
+      </div>
+      <p className="credit">
+        AT-HYG v4 with Gaia DR4 astrometry, real to 1,000 pc. Star notes from Hipparcos, Gaia DR4 and the
+        NASA Exoplanet Archive; deep-sky list from OpenNGC. The Milky Way layer is a model: arms from Reid et
+        al. (2019).
+      </p>
+      <Section title="Sources">
+        <ul className="source-list">
+          {sources.map((source) => (
+            <li key={source.name}>
+              {source.url.startsWith('http') && !source.url.includes(' ') ? (
+                <a href={source.url} target="_blank" rel="noreferrer">
+                  {source.name}
+                </a>
+              ) : (
+                source.name
+              )}
+              <span>{source.license}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </>
   )
 }

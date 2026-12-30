@@ -7,13 +7,11 @@ import { HrDiagram } from './ui/HrDiagram.tsx'
 import { ImagePanel } from './ui/ImagePanel.tsx'
 import { Hud } from './ui/Hud.tsx'
 import { LabelLayer } from './ui/LabelLayer.tsx'
-import { LayersPanel } from './ui/LayersPanel.tsx'
 import { SearchBox } from './ui/SearchBox.tsx'
-import { SidebarToggle } from './ui/SidebarToggle.tsx'
 import { StarCard } from './ui/StarCard.tsx'
 import { Tour } from './ui/Tour.tsx'
 import { UrlSync } from './ui/UrlSync.tsx'
-import { ViewPanel } from './ui/ViewPanel.tsx'
+import { Rail } from './ui/Rail.tsx'
 
 function LoadState() {
   const loading = useStarmap((state) => state.loading)
@@ -44,8 +42,7 @@ export default function App() {
   const init = useStarmap((state) => state.init)
   const ready = useStarmap((state) => state.catalog !== null)
   const showHr = useStarmap((state) => state.showHrDiagram)
-  const hidden = useStarmap((state) => state.hideSidebars)
-  const setHideSidebars = useStarmap((state) => state.setHideSidebars)
+  const drawerOpen = useStarmap((state) => state.openDrawer !== null)
   const touring = useStarmap((state) => state.tourStep !== null)
 
   useEffect(() => {
@@ -65,9 +62,8 @@ export default function App() {
       className={[
         'app-root',
         touring ? 'tour-playing' : '',
-        // Drives the chrome that sits between the columns, so the HUD, star card
-        // and HR panel reclaim the space the panels leave behind.
-        hidden ? 'sidebars-hidden' : '',
+        // Floating chrome on the left steps aside for an open drawer.
+        drawerOpen ? 'drawer-open' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -93,32 +89,10 @@ export default function App() {
 
       {ready && (
         <>
-          <ViewPanel open={!hidden} />
-          <LayersPanel open={!hidden} />
-
-          {/* Buttons, not decoration: a panel that has slid away needs to leave
-              some sign that it exists, and on touch there is no pointer to
-              hover with — the handle has to be tappable to be a way back. */}
-          {hidden && (
-            <>
-              <button
-                type="button"
-                className="edge-handle edge-handle-left"
-                aria-label="Show the side panels"
-                onClick={() => setHideSidebars(false)}
-              />
-              <button
-                type="button"
-                className="edge-handle edge-handle-right"
-                aria-label="Show the side panels"
-                onClick={() => setHideSidebars(false)}
-              />
-            </>
-          )}
+          <Rail />
 
           <div className="top-bar">
             <SearchBox />
-            <SidebarToggle />
           </div>
           <StarCard />
           <ImagePanel />

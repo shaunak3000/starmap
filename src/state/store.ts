@@ -74,34 +74,10 @@ export interface CameraPose {
   fov: number
 }
 
+export type DrawerId = 'view' | 'time' | 'layers' | 'figures' | 'display' | 'about'
+
 /** Shell radius used when no figure is driving it. */
 export const DEFAULT_SPHERE_RADIUS_PC = 120
-
-const HIDE_SIDEBARS_KEY = 'starmap.hideSidebars'
-
-/**
- * The panels are shown until someone asks for them to go. Clearing them is a
- * deliberate act, not something the pointer triggers by wandering: chrome that
- * comes and goes on its own is harder to work with than chrome that stays put.
- *
- * It is a preference rather than part of a view, so it lives in localStorage and
- * stays out of shared links.
- */
-function readHideSidebars(): boolean {
-  try {
-    return window.localStorage.getItem(HIDE_SIDEBARS_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function persistHideSidebars(value: boolean): void {
-  try {
-    window.localStorage.setItem(HIDE_SIDEBARS_KEY, value ? '1' : '0')
-  } catch {
-    // Private browsing can refuse storage; the session default still applies.
-  }
-}
 
 interface StarmapState {
   catalog: LoadedCatalog | null
@@ -140,8 +116,8 @@ interface StarmapState {
   /** Active HR-diagram selection; null when nothing is brushed. */
   hrBrush: HrBrush | null
   showHrDiagram: boolean
-  /** Clear both side panels off the sky, leaving the edge handles behind. */
-  hideSidebars: boolean
+  /** The one control drawer open beside the icon rail, if any. */
+  openDrawer: DrawerId | null
   /** Star labels awaiting placement, published by the active figure. */
   labelCandidates: LabelCandidate[]
 
@@ -180,8 +156,6 @@ interface StarmapState {
   init: () => Promise<void>
   enableFaintField: () => Promise<void>
   set: <K extends keyof StarmapState>(key: K, value: StarmapState[K]) => void
-  /** Hides or shows both panels, remembering the choice for the next visit. */
-  setHideSidebars: (value: boolean) => void
   select: (index: number | null) => void
   setActiveConstellation: (id: string | null) => void
   focusOn: (
@@ -235,7 +209,7 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   years: 0,
   hrBrush: null,
   showHrDiagram: false,
-  hideSidebars: readHideSidebars(),
+  openDrawer: null,
   labelCandidates: [],
 
   selection: null,
@@ -298,11 +272,6 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   },
 
   set: (key, value) => set({ [key]: value } as never),
-
-  setHideSidebars: (value) => {
-    persistHideSidebars(value)
-    set({ hideSidebars: value })
-  },
 
   select: (index) => set({ selection: index === null ? null : { index } }),
 

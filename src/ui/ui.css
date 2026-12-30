@@ -18,147 +18,140 @@
 /* ----------------------------------------------------------------- panels */
 
 /*
- * Two edge-anchored columns rather than one tall stack: the controls all fit on
- * screen at once, so nothing has to be hunted for by scrolling. Only the
- * 88-entry figure list scrolls, and only within itself.
+ * One icon rail down the left edge, and at most one drawer open beside it.
+ * With nothing open the sky has the whole screen, which is what a small laptop
+ * needs; every control is still one click away.
  */
 
-.panel-left,
-.panel-right {
+.rail {
   position: fixed;
   top: 1rem;
-  width: 15.5rem;
-  max-height: calc(100vh - 2rem);
+  left: 0.75rem;
+  width: 3.4rem;
+  padding: 0.3rem 0;
   /* Above every drei Html label, so scene text never bleeds over the chrome. */
-  z-index: 100;
+  z-index: 110;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.rail-button {
+  appearance: none;
+  width: 3rem;
+  padding: 0.45rem 0 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--fg-dim);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  font: inherit;
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.rail-button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rail-button:hover {
+  color: var(--fg);
+}
+
+.rail-button[aria-pressed='true'] {
+  color: var(--accent);
+  background: rgba(124, 198, 255, 0.1);
+  border-color: rgba(124, 198, 255, 0.3);
+}
+
+.drawer {
+  position: fixed;
+  top: 1rem;
+  left: 4.75rem;
+  width: 17rem;
+  max-height: calc(100vh - 2rem);
+  z-index: 105;
   display: flex;
   flex-direction: column;
 }
 
-.panel-left {
-  left: 1rem;
+/* The figure list fills whatever height the window has. */
+.drawer-figures {
+  height: calc(100vh - 2rem);
 }
 
-.panel-right {
-  right: 1rem;
-  bottom: 1rem;
-  overflow: hidden;
-}
-
-/*
- * Hidden by the top-bar switch. Translated rather than unmounted so the slide
- * can animate and so focus and scroll positions survive.
- */
-.panel-left.is-hidden,
-.panel-right.is-hidden {
-  pointer-events: none;
-  opacity: 0;
-}
-
-.panel-left.is-hidden {
-  transform: translateX(calc(-100% - 1.5rem));
-}
-
-.panel-right.is-hidden {
-  transform: translateX(calc(100% + 1.5rem));
-}
-
-.panel-left,
-.panel-right {
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
-}
-
-/*
- * The handle is the clue a hidden panel leaves behind, and the second way back.
- * The button is a 2.75rem touch target — a finger has no hover and cannot aim at
- * a hairline — while the visible mark stays a thin sliver so it does not become
- * chrome in its own right.
- */
-.edge-handle {
-  position: fixed;
-  top: 50%;
-  width: 2.75rem;
-  height: 5.5rem;
-  margin-top: -2.75rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  z-index: 95;
+.drawer-head {
+  flex: none;
   display: flex;
   align-items: center;
-  -webkit-tap-highlight-color: transparent;
-  transition: opacity 200ms ease;
+  justify-content: space-between;
+  padding: 0.75rem 0.85rem 0;
 }
 
-.edge-handle::before {
-  content: '';
-  width: 3px;
-  height: 100%;
-  border-radius: 3px;
-  background: rgba(124, 198, 255, 0.4);
-  box-shadow: 0 0 12px rgba(124, 198, 255, 0.25);
-  transition: width 160ms ease, background 160ms ease;
+.drawer-title {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--fg-dim);
 }
 
-.edge-handle:hover::before,
-.edge-handle:focus-visible::before,
-.edge-handle:active::before {
-  width: 7px;
-  background: rgba(124, 198, 255, 0.8);
-}
-
-.edge-handle:focus-visible {
-  outline: none;
-}
-
-.edge-handle-left {
-  left: 0;
-  justify-content: flex-start;
-}
-
-.edge-handle-right {
-  right: 0;
-  justify-content: flex-end;
-}
-
-.tour-playing .edge-handle {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.panel-scroll {
-  /* A fallback for very short viewports; at laptop height nothing scrolls. */
+.drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0.85rem;
+  padding: 0.6rem 0.85rem 0.85rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-.panel-fixed {
-  flex: none;
-  padding: 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.panel-flex {
+.figure-controls {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 0 0.85rem;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
 }
 
-.panel-scroll::-webkit-scrollbar,
+.source-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.64rem;
+}
+
+.source-list a {
+  color: var(--fg);
+}
+
+.source-list span {
+  display: block;
+  color: var(--fg-dim);
+  font-size: 0.6rem;
+}
+
+.drawer-body::-webkit-scrollbar,
 .constellation-list::-webkit-scrollbar {
   width: 6px;
 }
-.panel-scroll::-webkit-scrollbar-thumb,
+.drawer-body::-webkit-scrollbar-thumb,
 .constellation-list::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.14);
   border-radius: 3px;
@@ -482,14 +475,13 @@
 
 /* ------------------------------------------------------- top bar and search */
 
-/* Sits in the gap between the two columns, and stays put when they leave — the
-   switch that hides the panels cannot live inside one. */
+/* Centred over the sky; with a drawer open it centres in what is left. */
 .top-bar {
   position: fixed;
   top: 1rem;
   left: 50%;
   transform: translateX(-50%);
-  width: min(30rem, calc(100vw - 36rem));
+  width: min(30rem, calc(100vw - 12rem));
   z-index: 100;
   display: flex;
   align-items: flex-start;
@@ -500,65 +492,6 @@
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.sidebar-toggle {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  background: var(--panel-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--panel-border);
-  border-radius: var(--panel-radius);
-  color: var(--fg-dim);
-  font: inherit;
-  font-size: 0.74rem;
-  padding: 0.5rem 0.7rem;
-  cursor: pointer;
-  white-space: nowrap;
-  user-select: none;
-  transition: color 160ms ease, border-color 160ms ease;
-}
-
-.sidebar-toggle:hover {
-  color: var(--fg);
-}
-
-.sidebar-toggle.is-on {
-  color: var(--accent);
-  border-color: rgba(124, 198, 255, 0.45);
-}
-
-/* Matched to the panel toggles, so the same gesture looks the same everywhere. */
-.switch-track {
-  width: 1.9rem;
-  height: 1.05rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  position: relative;
-  flex: none;
-  transition: background 140ms ease;
-}
-
-.switch-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 50%;
-  background: #cfd8e8;
-  transition: transform 140ms ease;
-}
-
-.sidebar-toggle.is-on .switch-track {
-  background: rgba(124, 198, 255, 0.55);
-}
-
-.sidebar-toggle.is-on .switch-knob {
-  transform: translateX(0.85rem);
 }
 
 .search-input {
@@ -625,8 +558,8 @@
 
 .star-card {
   position: fixed;
-  /* Clear of both columns: the right edge now belongs to the layers panel. */
-  left: 17.5rem;
+  /* Just right of the rail; the right edge belongs to the image panel. */
+  left: 4.75rem;
   bottom: 2.5rem;
   width: 15rem;
   max-height: calc(100vh - 7rem);
@@ -777,7 +710,7 @@
 .image-panel {
   position: fixed;
   top: 4.2rem;
-  right: 17.5rem;
+  right: 1rem;
   width: 21rem;
   max-height: calc(100vh - 9rem);
   overflow-y: auto;
@@ -786,11 +719,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  transition: right 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.sidebars-hidden .image-panel {
-  right: 1rem;
 }
 
 .tour-playing .image-panel {
@@ -1004,7 +932,7 @@
 
 .hr-panel {
   position: fixed;
-  right: 17.5rem;
+  right: 1rem;
   bottom: 3.2rem;
   padding: 0.55rem 0.6rem 0.35rem;
   z-index: 100;
@@ -1051,11 +979,6 @@
   line-height: 1.35;
 }
 
-@media (max-width: 1180px) {
-  .hr-panel {
-    right: 15.5rem;
-  }
-}
 
 /* ---------------------------------------------------------------------- tour */
 
@@ -1140,8 +1063,8 @@
 }
 
 /* The panels are noise during the tour; they fade back in when it ends. */
-.tour-playing .panel-left,
-.tour-playing .panel-right,
+.tour-playing .rail,
+.tour-playing .drawer,
 .tour-playing .top-bar,
 .tour-playing .star-card {
   opacity: 0.12;
@@ -1149,8 +1072,8 @@
   transition: opacity 500ms ease;
 }
 
-.panel-left,
-.panel-right,
+.rail,
+.drawer,
 .top-bar,
 .star-card {
   transition: opacity 500ms ease;
@@ -1160,9 +1083,9 @@
 
 .hud {
   position: fixed;
-  /* Runs along the bottom between the two columns. */
-  left: 17.5rem;
-  right: 17.5rem;
+  /* Runs along the bottom, clear of the rail. */
+  left: 4.75rem;
+  right: 1rem;
   bottom: 0.6rem;
   display: flex;
   flex-direction: column;
@@ -1197,83 +1120,40 @@
 }
 
 /*
- * Chrome that lives between the two columns reclaims the space a hidden panel
- * leaves, rather than sitting in a gap that is no longer there.
+ * Chrome on the left sits just right of the rail, and steps further right
+ * while a drawer is open so the two never overlap.
  */
-.sidebars-hidden .hud,
-.sidebars-hidden .star-card {
-  left: 1rem;
+.drawer-open .hud,
+.drawer-open .star-card {
+  left: 22.5rem;
 }
 
-.sidebars-hidden .hud,
-.sidebars-hidden .hr-panel {
-  right: 1rem;
-}
-
-.sidebars-hidden .top-bar {
-  width: min(30rem, calc(100vw - 8rem));
+.drawer-open .top-bar {
+  left: calc(50% + 11.25rem);
+  width: min(30rem, calc(100vw - 25rem));
 }
 
 .hud,
 .star-card,
-.hr-panel {
-  transition: left 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    right 260ms cubic-bezier(0.22, 1, 0.36, 1);
+.top-bar {
+  transition: left 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease;
 }
 
-@media (max-width: 1180px) {
-  .panel-left,
-  .panel-right {
-    width: 13.5rem;
-  }
-  .top-bar {
-    width: min(24rem, calc(100vw - 30rem));
-  }
-  .star-card {
-    left: 15.5rem;
-    width: 13rem;
-  }
-  .hud {
-    left: 15.5rem;
-    right: 15.5rem;
-  }
-}
-
-/* Below this the two columns cannot coexist, so fall back to one scrolling
-   column and let the star card float over the canvas. */
+/* Narrow screens: the drawer covers the sky rather than sharing it, and the
+   search bar moves out of the rail's way. */
 @media (max-width: 860px) {
-  .panel-right {
-    display: none;
+  .drawer {
+    width: calc(100vw - 5.75rem);
   }
-  /* No right panel to reveal, so a handle there would promise nothing. */
-  .edge-handle-right {
-    display: none;
-  }
-  /* Only the left column exists here, so the bar anchors right of it rather
-     than centring into it — the switch has to stay reachable, and a centred bar
-     this narrow lands on top of the panel. */
-  .top-bar {
-    left: auto;
+  .top-bar,
+  .drawer-open .top-bar {
+    left: 4.75rem;
     right: 1rem;
     transform: none;
-    width: min(20rem, calc(100vw - 16.5rem));
-  }
-  .sidebars-hidden .top-bar {
-    left: 1rem;
     width: auto;
   }
-  /* The label is the first thing to go when the row runs out of room; the
-     switch itself still reads as a switch. */
-  .sidebar-toggle-label {
-    display: none;
-  }
-  .star-card,
-  .hud {
-    left: 15.5rem;
-    right: 1rem;
-  }
-  .sidebars-hidden .star-card,
-  .sidebars-hidden .hud {
-    left: 1rem;
+  .drawer-open .hud,
+  .drawer-open .star-card {
+    left: 4.75rem;
   }
 }
