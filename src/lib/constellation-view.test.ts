@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIELDS_PER_STAR, type Constellation, type DetailTier } from './catalog-format.ts'
-import { constellationSpread, constellationVantage } from './constellation-view.ts'
+import { constellationSkyFrame, constellationSpread, constellationVantage } from './constellation-view.ts'
 import { visibilityFor } from './visibility.ts'
 
 /** Builds a tier whose stars sit at the given positions. */
@@ -99,6 +99,21 @@ describe('constellationVantage', () => {
     for (const component of [...lookFrom, ...target]) {
       expect(Number.isNaN(component)).toBe(false)
     }
+  })
+})
+
+describe('constellationSkyFrame', () => {
+  it('centres on the middle of the figure as seen from the Sun, whatever the distances', () => {
+    // Two stars 20 degrees either side of +x, one ten times farther away.
+    const a = (20 * Math.PI) / 180
+    const t0 = tierOf([
+      [10 * Math.cos(a), 10 * Math.sin(a), 0],
+      [100 * Math.cos(a), -100 * Math.sin(a), 0],
+    ])
+    const { direction, radiusDeg } = constellationSkyFrame(constellationOf([0, 1]), t0)
+    expect(direction[0]).toBeCloseTo(1, 6)
+    expect(direction[1]).toBeCloseTo(0, 6)
+    expect(radiusDeg).toBeCloseTo(20, 4)
   })
 })
 

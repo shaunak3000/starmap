@@ -282,7 +282,7 @@ async function main() {
   await settle()
   await settle()
 
-  const offsetDeg = (await page.evaluate(`(() => {
+  const figureOffsetDeg = async () => (await page.evaluate(`(() => {
     const THREE = window.__three
     const s = window.__starmap.getState()
     const c = s.__camera
@@ -306,10 +306,29 @@ async function main() {
     return (facing.angleTo(world) * 180) / Math.PI
   })()`)) as number
 
+  const offsetDeg = await figureOffsetDeg()
   check(
     'earth POV faces the selected figure',
     offsetDeg < 20,
     `${offsetDeg.toFixed(1)}deg off centre`,
+  )
+
+  // Clicking a figure in the list shows it as we see it: Earth view, on the
+  // Sun, turned to face it, rather than flying out side-on.
+  await page.evaluate(`window.__starmap.getState().set('cameraMode', 'orbit')`)
+  await settle()
+  await page.evaluate(`window.__starmap.getState().viewConstellationFromEarth('Ori')`)
+  await settle()
+  await settle()
+  const clicked = (await page.evaluate(`(() => {
+    const s = window.__starmap.getState()
+    return { mode: s.cameraMode, fromSun: s.__camera.position.length() }
+  })()`)) as { mode: string; fromSun: number }
+  const clickedOffset = await figureOffsetDeg()
+  check(
+    'clicking a figure shows it from Earth, centred',
+    clicked.mode === 'earth' && clicked.fromSun < 1e-6 && clickedOffset < 3,
+    `${clicked.mode}, ${clicked.fromSun.toExponential(1)} pc from the Sun, ${clickedOffset.toFixed(1)}deg off centre`,
   )
 
   await page.evaluate(`window.__starmap.getState().resetView()`)

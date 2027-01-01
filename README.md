@@ -57,6 +57,9 @@ the hash it wrote, so none of them is a link nobody has opened.
 - **Season and hemisphere** for every figure, derived from its own stars: the
   month it transits at local midnight, its transit altitude from mid-northern
   and mid-southern latitudes, and whether it is circumpolar or never rises.
+- **Pick a figure and see it as we do.** Choosing one from the list turns
+  Earth view to face it and zooms to frame it; "See it in 3D" then flies out
+  side-on, where its stars' real depths pull it apart.
 - **Three viewpoints.** Earth POV is a planetarium locked to the Sun, zooming
   to half a degree. Orbit circles any star or figure. Fly is free movement
   through the volume. On a trackpad, a two-finger swipe moves the sky and a

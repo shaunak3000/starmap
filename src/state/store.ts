@@ -9,7 +9,7 @@ import {
   loadConstellations,
   loadFieldTier,
 } from '../lib/catalog-loader.ts'
-import { constellationVantage } from '../lib/constellation-view.ts'
+import { constellationSkyFrame, constellationVantage } from '../lib/constellation-view.ts'
 import { galacticToEquatorial } from '../lib/astro.ts'
 import { galacticCentre } from '../lib/galaxy.ts'
 
@@ -44,6 +44,8 @@ export interface FocusRequest {
   distance?: number
   /** Unit direction from the target toward the camera, in data space. */
   lookFrom?: [number, number, number]
+  /** Field of view to zoom to, in degrees; omit to keep the current one. */
+  fov?: number
   token: number
 }
 
@@ -179,6 +181,8 @@ interface StarmapState {
   ) => void
   /** Flies side-on to a figure and expands it to true distances. */
   revealConstellation: (id: string) => void
+  /** Turns Earth view to a figure and zooms to frame it: the sky as we see it. */
+  viewConstellationFromEarth: (id: string) => void
   /** Flies to a face-on view of the modelled Galaxy, centred on the Centre. */
   viewGalaxy: () => void
   /** Swings to a canonical angle without changing what is being looked at. */
@@ -415,6 +419,27 @@ export const useStarmap = create<StarmapState>((set, get) => ({
         token: (state.focusRequest?.token ?? 0) + 1,
       },
     })),
+
+  viewConstellationFromEarth: (id) => {
+    const { catalog } = get()
+    const constellation = catalog?.constellations.find((c) => c.id === id)
+    if (!catalog || !constellation) return
+
+    const { direction, radiusDeg } = constellationSkyFrame(constellation, catalog.t0)
+    set((state) => ({
+      activeConstellation: id,
+      showConstellations: true,
+      cameraMode: 'earth',
+      dissolve: 1,
+      sphereRadiusPc: DEFAULT_SPHERE_RADIUS_PC,
+      focusRequest: {
+        lookFrom: [-direction[0], -direction[1], -direction[2]],
+        // The whole figure with a margin; the vertical field is the tight one.
+        fov: Math.min(85, Math.max(12, radiusDeg * 2.6)),
+        token: (state.focusRequest?.token ?? 0) + 1,
+      },
+    }))
+  },
 
   revealConstellation: (id) => {
     const { catalog } = get()

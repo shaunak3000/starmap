@@ -93,6 +93,29 @@ export function constellationVantage(
   }
 }
 
+/**
+ * How a figure sits on our sky: the direction of its middle and how far its
+ * stars reach from there, in degrees. Directions, not positions, so a distant
+ * supergiant counts the same as a near dwarf, the way the eye counts them.
+ */
+export function constellationSkyFrame(
+  constellation: Constellation,
+  t0: DetailTier,
+): { direction: Vec3; radiusDeg: number } {
+  const units = memberPositions(constellation, t0).map(normalise)
+  if (units.length === 0) return { direction: [1, 0, 0], radiusDeg: 10 }
+  const direction = normalise(
+    units.reduce<Vec3>((sum, u) => [sum[0] + u[0], sum[1] + u[1], sum[2] + u[2]], [0, 0, 0]),
+  )
+  const radiusDeg = Math.max(
+    ...units.map((u) => {
+      const cos = u[0] * direction[0] + u[1] * direction[1] + u[2] * direction[2]
+      return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI
+    }),
+  )
+  return { direction, radiusDeg }
+}
+
 /** Linear-interpolated percentile over a pre-sorted ascending array. */
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0

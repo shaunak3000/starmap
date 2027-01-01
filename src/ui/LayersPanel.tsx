@@ -130,7 +130,7 @@ export function FigureControls() {
             type="button"
             className="constellation-row"
             aria-pressed={state.activeConstellation === constellation.id}
-            onClick={() => state.revealConstellation(constellation.id)}
+            onClick={() => state.viewConstellationFromEarth(constellation.id)}
             title={[
               constellation.english,
               constellation.pronounce,
@@ -159,9 +159,19 @@ export function FigureControls() {
       </div>
 
       {state.activeConstellation && (
-        <button type="button" className="button ghost" onClick={() => state.setActiveConstellation(null)}>
-          Clear selection
-        </button>
+        <div className="button-row">
+          <button
+            type="button"
+            className="button"
+            title="Fly out side-on, where the figure's real depth shows"
+            onClick={() => state.revealConstellation(state.activeConstellation!)}
+          >
+            See it in 3D
+          </button>
+          <button type="button" className="button ghost" onClick={() => state.setActiveConstellation(null)}>
+            Clear
+          </button>
+        </div>
       )}
     </div>
   )

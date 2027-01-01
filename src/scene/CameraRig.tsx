@@ -439,6 +439,8 @@ export function CameraRig() {
       if (focusRequest.distance > 0) lastOrbitDistance.current = state.distance
     }
 
+    if (focusRequest.fov !== undefined) state.fov = THREE.MathUtils.clamp(focusRequest.fov, MIN_FOV, MAX_FOV)
+
     if (focusRequest.lookFrom) {
       // The request names where the camera should stand relative to the target;
       // the rig stores the direction it looks, which is the opposite.
