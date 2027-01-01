@@ -204,7 +204,7 @@ export function ImagePanel() {
 
       {!picked && photographed.length > 0 && (
         <>
-          <div className="image-strip-title">Photographed by Hubble and Webb</div>
+          <div className="image-strip-title">Photographed by Hubble, Webb and Roman</div>
           <div className="image-strip">
             {photographed.map((object) => (
               <button

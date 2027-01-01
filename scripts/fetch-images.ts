@@ -6,8 +6,8 @@
  *     which the panel draws as a star chart
  *   - every OpenNGC object brighter than magnitude 10 (plus all Messier
  *     objects), with JWST coverage from MAST
- *   - dso/<name>.<telescope>.jpg: curated Hubble / Webb views of the
- *     showpieces, CC BY 4.0
+ *   - dso/<name>.<telescope>.jpg: curated photos of the showpieces: Hubble
+ *     and Webb (CC BY 4.0) and Roman (NASA, no US copyright)
  *
  * Only openly licensed pictures are shipped: the survey cutouts tried first
  * (Mellinger, DSS2) publish no reuse licence. Committed, like the catalogue,
@@ -22,7 +22,7 @@ import path from 'node:path'
 import { RAD2DEG, cartesianToEquatorial, type Vec3 } from '../src/lib/astro.ts'
 import { type Constellation, type DetailTier, decodeTier } from '../src/lib/catalog-format.ts'
 import { type ImageIndex, type ImageView, type JwstSummary, projectionFor } from '../src/lib/sky-images.ts'
-import { CURATED_IMAGES, curatedUrls } from './curated-images.ts'
+import { CURATED_IMAGES, EXTRA_OBJECTS, NASA_LICENSE, curatedUrls } from './curated-images.ts'
 import { OUT_DIR, PROJECT_ROOT, RAW_DIR } from './sources.ts'
 
 const IMAGE_DIR = path.join(PROJECT_ROOT, 'public', 'images')
@@ -92,6 +92,23 @@ function scienceOnly(summary: JwstSummary | undefined): JwstSummary | undefined 
   if (!summary) return undefined
   const instruments = summary.instruments.filter((instrument) => !instrument.name.startsWith('FGS'))
   return instruments.length ? { ...summary, instruments } : undefined
+}
+
+/** Every curated photo of one object, fetched into public/images/dso/. */
+async function curatedViews(id: string): Promise<ImageView[]> {
+  const views: ImageView[] = []
+  for (const curated of CURATED_IMAGES.filter((image) => image.id === id)) {
+    const file = `dso/${id}.${curated.telescope.toLowerCase()}.jpg`
+    if (curated.telescope === 'Roman') {
+      await download(file, curated.image)
+      views.push({ label: 'Roman', file, credit: curated.credit, license: NASA_LICENSE, sourceUrl: curated.page })
+    } else {
+      const urls = curatedUrls(curated)
+      await download(file, urls.image)
+      views.push({ label: curated.telescope, file, credit: await scrapeCredit(urls.page), license: 'CC BY 4.0', sourceUrl: urls.page })
+    }
+  }
+  return views
 }
 
 /** The credit line from an ESA/Hubble or ESA/Webb image page. */
@@ -208,7 +225,8 @@ async function main() {
     const v = Number(row['V-Mag'] || Number.NaN)
     return Number.isFinite(v) ? v : Number(row['B-Mag'] || Number.NaN)
   }
-  const curatedIds = new Set(CURATED_IMAGES.map((image) => image.id))
+  const extraIds = new Set(EXTRA_OBJECTS.map((object) => object.id))
+  const curatedIds = new Set(CURATED_IMAGES.map((image) => image.id).filter((id) => !extraIds.has(id)))
   const selected = rows.filter((row) => {
     if (NOT_DSO.has(row.Type) || !row.RA || !row.Const) return false
     const mag = magnitude(row)
@@ -225,14 +243,7 @@ async function main() {
     const fovArcmin = Math.min(600, Math.max(8, majorArcmin * 1.5))
     const mag = magnitude(row)
 
-    const views: ImageView[] = []
-    for (const curated of CURATED_IMAGES.filter((image) => image.id === row.Name)) {
-      const urls = curatedUrls(curated)
-      const file = `dso/${row.Name}.${curated.telescope.toLowerCase()}.jpg`
-      await download(file, urls.image)
-      views.push({ label: curated.telescope, file, credit: await scrapeCredit(urls.page), license: 'CC BY 4.0', sourceUrl: urls.page })
-    }
-
+    const views = await curatedViews(row.Name)
     const jwst = scienceOnly(await jwstSummary(row.Name, raDeg, decDeg, majorArcmin / 120))
 
     index.deepSky.push({
@@ -251,6 +262,16 @@ async function main() {
       views,
     })
   })
+
+  for (const object of EXTRA_OBJECTS) {
+    const jwst = scienceOnly(await jwstSummary(object.id, object.raDeg, object.decDeg, object.fovDeg / 2))
+    index.deepSky.push({
+      ...object,
+      ...(jwst ? { jwst } : {}),
+      projection: projectionFor(object.fovDeg),
+      views: await curatedViews(object.id),
+    })
+  }
 
   index.deepSky.sort((a, b) => (a.mag ?? 99) - (b.mag ?? 99))
   fs.writeFileSync(path.join(OUT_DIR, 'images.json'), JSON.stringify(index))

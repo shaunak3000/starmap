@@ -134,6 +134,11 @@ export const ATTRIBUTION = [
     license: 'CC BY 4.0',
   },
   {
+    name: 'Observatory images: NASA Roman Space Telescope first images (per-image credits in images.json)',
+    url: 'https://science.nasa.gov/mission/roman-space-telescope/first-images',
+    license: 'NASA media: no US copyright; credit NASA',
+  },
+  {
     name: 'JWST observation metadata: STScI MAST',
     url: 'https://mast.stsci.edu/',
     license: 'Open data, credit STScI/MAST',

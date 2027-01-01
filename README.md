@@ -76,7 +76,8 @@ the hash it wrote, so none of them is a link nobody has opened.
   and planets (NASA Exoplanet Archive; Gaia DR4 candidates marked as such).
 - **The sky behind each figure.** Select a figure and a panel charts its patch
   of sky, with every galaxy, cluster and nebula in it brighter than magnitude
-  10 (559 objects). Showpieces open onto Hubble and Webb photos, each object
+  10 (559 objects, plus the Milky Way core). Showpieces open onto Hubble, Webb
+  and Roman photos, each object
   says whether JWST has imaged it, and any of them opens in Aladin Lite for a
   survey photograph.
 - **A time scrubber**, ±100,000 years. Every star carries its own space
@@ -358,6 +359,9 @@ drag, so a marker test passes just as happily with the sign inverted.
 - [OpenNGC](https://github.com/mattiaverga/OpenNGC) (v20231203, CC BY-SA 4.0) deep-sky objects.
 - [ESA/Hubble](https://esahubble.org/) and [ESA/Webb](https://esawebb.org/) images, CC BY 4.0,
   per-image credits in `public/catalog/images.json`.
+- [NASA Roman Space Telescope first images](https://science.nasa.gov/mission/roman-space-telescope/first-images)
+  (7 Dec 2026): Orion, Carina, the LMC, Fornax A and the Milky Way core. NASA
+  media, no US copyright; credit NASA, STScI, Caltech/IPAC.
 - [STScI MAST](https://mast.stsci.edu/) JWST observation metadata.
 - [Stellarium](https://github.com/Stellarium/stellarium) modern sky culture
   (pinned to v25.3) for the constellation figures.
