@@ -38,6 +38,15 @@ export function ViewControls() {
             <button type="button" className="button ghost" onClick={() => state.orientView('edge')}>
               Edge-on
             </button>
+            <button
+              type="button"
+              className="button ghost"
+              title="Roll the view upright again, keeping where it looks"
+              disabled={state.cameraMode === 'earth'}
+              onClick={() => state.set('levelRequest', state.levelRequest + 1)}
+            >
+              Level
+            </button>
             <button type="button" className="button ghost" onClick={() => state.resetView()}>
               Reset
             </button>

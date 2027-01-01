@@ -162,6 +162,8 @@ interface StarmapState {
   cameraPose: CameraPose | null
   /** A pose to restore; the rig consumes it once and snaps to it. */
   poseRequest: (CameraPose & { token: number }) | null
+  /** Bumped to roll Orbit or Fly back upright; the rig watches it. */
+  levelRequest: number
   /** Rolling frame rate, published by FrameMeter. */
   fps: number
 
@@ -253,6 +255,7 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   cameraDistancePc: 60,
   cameraPose: null,
   poseRequest: null,
+  levelRequest: 0,
   fps: 0,
 
   init: async () => {

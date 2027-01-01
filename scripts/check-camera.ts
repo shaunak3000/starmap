@@ -349,6 +349,16 @@ async function main() {
   const flip = upBefore[0] * upAfter[0] + upBefore[1] * upAfter[1] + upBefore[2] * upAfter[2]
   check('orbit: a long drag tumbles over the pole', flip < 0, `up vector turned to ${flip.toFixed(2)} of where it was`)
 
+  await page.evaluate(`(() => { const s = window.__starmap.getState(); s.set('levelRequest', s.levelRequest + 1) })()`)
+  await settle()
+  const levelRight = await cameraAxis('right')
+  const levelUp = await cameraAxis('up')
+  check(
+    'orbit: Level rolls the view upright again',
+    Math.abs(levelRight[1]) < 1e-3 && levelUp[1] > 0,
+    `right.y ${levelRight[1].toFixed(4)}, up.y ${levelUp[1].toFixed(2)}`,
+  )
+
   check('right-drag pans the camera', panShift > zoomedBack.distance * 0.05, `moved ${panShift.toFixed(2)} pc`)
   check(
     'panning holds the viewing range',

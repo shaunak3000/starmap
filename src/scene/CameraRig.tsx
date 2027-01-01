@@ -459,6 +459,17 @@ export function CameraRig() {
     }
   }, [focusRequest, dataToWorld, scratch])
 
+  // Level: keep looking the same way, but roll screen-up back toward the
+  // frame's pole (celestial or galactic north), undoing a free tumble's tilt.
+  const levelRequest = useStarmap((state) => state.levelRequest)
+  useEffect(() => {
+    if (levelRequest === 0) return
+    const goal = desired.current
+    scratch.dir.copy(FORWARD).applyQuaternion(goal.orientation)
+    lookRotation(scratch.dir, UP, goal.orientation)
+    flightUntil.current = performance.now() + FLIGHT_DURATION_MS
+  }, [levelRequest, scratch])
+
   // Declared after the mode and focus effects on purpose: restorePose sets the
   // mode too, and effects run in declaration order, so an earlier pose effect
   // would be clobbered by the mode effect in the same commit.
