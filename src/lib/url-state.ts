@@ -28,6 +28,8 @@ export interface UrlState {
   /** Earth view's observer, only when set by hand. */
   location?: { latDeg: number; lonDeg: number; name?: string; timeZone?: string }
   ayanamsa?: AyanamsaSystem
+  /** The chart sheet is open, with this title. */
+  chart?: { title?: string }
   /** A fixed moment for the sky, in ms; absent means "now". */
   skyTime?: number
   brush?: { ciMin: number; ciMax: number; magMin: number; magMax: number }
@@ -129,6 +131,10 @@ export function encodeUrlState(state: UrlState): string {
     if (state.location.timeZone) params.set('tz', state.location.timeZone)
   }
   if (state.ayanamsa) params.set('aya', state.ayanamsa)
+  if (state.chart) {
+    params.set('chart', '1')
+    if (state.chart.title) params.set('title', state.chart.title)
+  }
   // UTC to the minute: the Moon moves about half an arcminute in that time.
   if (state.skyTime !== undefined) params.set('at', new Date(state.skyTime).toISOString().slice(0, 16) + 'Z')
   if (state.brush) {
@@ -212,6 +218,11 @@ export function decodeUrlState(hash: string): UrlState {
 
   const ayanamsa = params.get('aya')
   if (ayanamsa === 'lahiri' || ayanamsa === 'chitra') state.ayanamsa = ayanamsa
+
+  if (params.get('chart') === '1') {
+    const title = params.get('title')?.slice(0, 80)
+    state.chart = title ? { title } : {}
+  }
 
   const skyTime = Date.parse(params.get('at') ?? '')
   if (Number.isFinite(skyTime)) state.skyTime = skyTime

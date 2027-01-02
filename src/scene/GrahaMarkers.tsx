@@ -8,6 +8,7 @@ import { useStarmap } from '../state/store.ts'
 export function GrahaMarkers() {
   const show = useStarmap((state) => state.showGrahas)
   const positions = useStarmap((state) => state.grahaPositions)
+  const lagna = useStarmap((state) => state.lagnaPosition)
   const radius = useStarmap((state) => state.sphereRadiusPc)
 
   if (!show || !positions) return null
@@ -22,6 +23,14 @@ export function GrahaMarkers() {
           </div>
         </Html>
       ))}
+      {lagna && (
+        <Html position={lagna.direction} center zIndexRange={[16, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="graha-marker graha-marker-lagna">
+            <span className="graha-dot graha-dot-lagna" />
+            Lagna
+          </div>
+        </Html>
+      )}
     </group>
   )
 }

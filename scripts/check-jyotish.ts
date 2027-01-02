@@ -33,7 +33,8 @@ async function main() {
   check('opens on the Indian nakshatra figures', culture === 'indian', culture)
   check('all 12 rashis are labelled', (await count('.zodiac-rashi')) === 12, `${await count('.zodiac-rashi')}`)
   check('all 27 nakshatras are labelled', (await count('.zodiac-nakshatra')) === 27, `${await count('.zodiac-nakshatra')}`)
-  check('all 9 grahas are marked', (await count('.graha-marker')) === 9, `${await count('.graha-marker')}`)
+  const grahaMarkers = await count('.graha-marker:not(.graha-marker-lagna)')
+  check('all 9 grahas and the Lagna are marked on the sky', grahaMarkers === 9 && (await count('.graha-marker-lagna')) === 1, `${grahaMarkers} + Lagna`)
   check('there is no tour on this page', (await count('.tour-caption, .tour')) === 0)
 
   // One moment for everything: six hours on, the sky has turned under a
@@ -78,6 +79,36 @@ async function main() {
   await page.waitForTimeout(300)
   const birth = (await page.evaluate(`new Date(window.__starmap.getState().skyTime).toISOString()`)) as string
   check('a birth time there is read as IST', birth === '1990-05-17T03:42:00.000Z', birth)
+
+  // The chart sheet: both charts, the Lagna and nine grahas in the table, a sky picture.
+  await page.evaluate(`window.__starmap.getState().set('openDrawer', 'chart')`)
+  await page.waitForSelector('.chart-paper svg')
+  check('the chart sheet draws North, South and sky', (await count('.chart-paper svg')) === 3, `${await count('.chart-paper svg')} drawings`)
+  check('the table lists the Lagna and nine grahas', (await count('.chart-table tbody tr')) === 10, `${await count('.chart-table tbody tr')} rows`)
+  const lagnaHouse = (await page.locator('.chart-table tbody tr').first().locator('td').nth(2).textContent()) ?? ''
+  check('the Lagna is in the first house', lagnaHouse.trim() === '1', lagnaHouse)
+
+  await page.getByLabel('Chart title').fill('Check chart')
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 15000 }),
+    page.getByRole('button', { name: 'Download PNG' }).first().click(),
+  ])
+  const pngPath = await download.path()
+  const fs = await import('node:fs')
+  const head = pngPath ? fs.readFileSync(pngPath).subarray(0, 8).toString('hex') : ''
+  check('a chart downloads as a real PNG', head === '89504e470d0a1a0a' && download.suggestedFilename() === 'check-chart-north-1990-05-17.png', download.suggestedFilename())
+
+  await page.emulateMedia({ media: 'print' })
+  const printed = (await page.evaluate(`(() => ({
+    rail: getComputedStyle(document.querySelector('.rail')).display,
+    canvas: getComputedStyle(document.querySelector('canvas').parentElement.parentElement).display,
+    sheet: getComputedStyle(document.querySelector('.chart-paper')).display,
+    buttons: getComputedStyle(document.querySelector('.chart-controls')).display,
+  }))()`)) as Record<string, string>
+  check('printing shows only the chart sheet', printed.rail === 'none' && printed.buttons === 'none' && printed.sheet !== 'none', JSON.stringify(printed))
+  await page.emulateMedia({ media: 'screen' })
+  await page.waitForTimeout(600)
+  check('the share link reopens the chart with its title', /chart=1&title=Check(\+|%20)chart/.test((await page.evaluate('window.location.hash')) as string))
 
   // The precession explainer's button lands on the coincidence.
   await page.evaluate(`window.__starmap.getState().set('openDrawer', 'jyotish')`)

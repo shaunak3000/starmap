@@ -871,6 +871,16 @@
   margin-right: 0.35rem;
 }
 
+.graha-dot-lagna {
+  background: transparent;
+  border: 1.5px solid #e8a33d;
+  box-sizing: border-box;
+}
+
+.graha-marker-lagna {
+  color: #e8a33d;
+}
+
 .graha-marker {
   display: flex;
   align-items: center;
@@ -881,6 +891,249 @@
   text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
   user-select: none;
   transform: translateX(calc(50% - 0.25rem));
+}
+
+/* ------------------------------------------------------------ chart sheet */
+
+.drawer-wide {
+  width: min(58rem, calc(100vw - 6rem));
+}
+
+/* A sheet this wide covers the sky; the HUD would only show through its edge. */
+.app-root:has(.drawer-wide) .hud {
+  opacity: 0;
+}
+
+.graha-make-chart {
+  appearance: none;
+  margin-left: auto;
+  border: 1px solid rgba(232, 163, 61, 0.45);
+  border-radius: 0.3rem;
+  background: rgba(232, 163, 61, 0.1);
+  color: #f0bd74;
+  font: inherit;
+  font-size: 0.68rem;
+  padding: 0.18rem 0.5rem;
+  cursor: pointer;
+}
+
+.graha-make-chart:hover {
+  background: rgba(232, 163, 61, 0.2);
+}
+
+.chart-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.chart-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chart-title-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.3rem;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.45rem 0.55rem;
+}
+
+.chart-title-input:focus {
+  outline: none;
+  border-color: rgba(232, 163, 61, 0.6);
+}
+
+.chart-paper {
+  background: #fbf6ea;
+  color: #2a2119;
+  border-radius: 0.4rem;
+  padding: 1.4rem 1.5rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.chart-head h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.chart-head p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #5b4a37;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1.2rem;
+}
+
+.chart-paper figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chart-paper svg {
+  width: 100%;
+  max-width: 22.5rem;
+  height: auto;
+  display: block;
+}
+
+.chart-sky svg {
+  max-width: 30rem;
+}
+
+.chart-paper figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.6rem;
+  font-size: 0.74rem;
+  color: #5b4a37;
+}
+
+.chart-downloads {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: baseline;
+}
+
+.chart-download {
+  appearance: none;
+  border: 1px solid #c9b48f;
+  border-radius: 0.25rem;
+  background: #fffaf0;
+  color: #6b4614;
+  font: inherit;
+  font-size: 0.68rem;
+  padding: 0.12rem 0.45rem;
+  cursor: pointer;
+}
+
+.chart-download:hover {
+  border-color: #b8651b;
+}
+
+.chart-download:focus-visible {
+  outline: 2px solid #b8651b;
+  outline-offset: 2px;
+}
+
+.chart-download-error {
+  font-size: 0.66rem;
+  color: #9a3412;
+}
+
+.chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table th,
+.chart-table td {
+  text-align: left;
+  padding: 0.32rem 0.5rem;
+  border-bottom: 1px solid #e3d5b9;
+}
+
+.chart-table thead th {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #7a6246;
+  border-bottom-color: #b89a6a;
+}
+
+.chart-table tbody th {
+  font-weight: 600;
+}
+
+.chart-table [lang='sa'] {
+  margin-left: 0.3rem;
+  font-weight: 400;
+  color: #7a6246;
+}
+
+.chart-table abbr {
+  text-decoration: none;
+}
+
+.chart-foot {
+  font-size: 0.68rem;
+  color: #7a6246;
+  text-align: center;
+}
+
+/* Print the chart sheet alone, as paper: the sky canvas and chrome stay on screen. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #root,
+  .app-root {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .app-root > :not(.drawer-chart),
+  .drawer-chart .drawer-head,
+  .no-print {
+    display: none !important;
+  }
+
+  .drawer-chart {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    border: 0 !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .drawer-chart .drawer-body {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .chart-paper {
+    background: #fff;
+    padding: 0;
+  }
+
+  .chart-pair,
+  .chart-table {
+    break-inside: avoid;
+  }
+
+  .chart-sky {
+    break-before: page;
+  }
 }
 
 /* ------------------------------------------------------------- image panel */

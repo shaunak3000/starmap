@@ -6,6 +6,7 @@ import { useStarmap } from '../state/store.ts'
 import type { PageDefaults } from '../ui/UrlSync.tsx'
 import { JYOTISH_DRAWERS } from './drawers.tsx'
 import { GrahaPanel } from './GrahaPanel.tsx'
+import { useJyotishPositions } from './positions.ts'
 import '../index.css'
 import '../ui/ui.css'
 
@@ -46,9 +47,10 @@ function FaceTheMoon() {
 
 function JyotishOverlays() {
   const showGrahas = useStarmap((state) => state.showGrahas)
+  const module = useJyotishPositions()
   return (
     <>
-      {showGrahas && <GrahaPanel />}
+      {showGrahas && <GrahaPanel module={module} />}
       <FaceTheMoon />
     </>
   )

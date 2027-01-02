@@ -118,6 +118,12 @@ describe('jyotish', () => {
     expect(roundTrip(state)).toEqual(state)
   })
 
+  it('round-trips an open chart sheet and its title', () => {
+    const state: UrlState = { chart: { title: "Baba's birth chart" } }
+    expect(roundTrip(state)).toEqual(state)
+    expect(roundTrip({ chart: {} })).toEqual({ chart: {} })
+  })
+
   it('keeps a moment before the year 1000', () => {
     const coincidence = Date.UTC(292, 2, 21, 12, 0)
     expect(roundTrip({ skyTime: coincidence }).skyTime).toBe(coincidence)

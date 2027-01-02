@@ -10,6 +10,7 @@ export const ICONS: Record<DrawerId, ReactNode> = {
   display: <path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2m10-10 2-2M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />,
   about: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-10v5m0-8h.01" />,
   moment: <path d="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4" />,
+  chart: <path d="M4 4h16v16H4zM4 4l16 16M20 4 4 20M12 4l8 8-8 8-8-8z" />,
   jyotish: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0-13v5m0 8v5M3 12h5m8 0h5" />,
 }
 
@@ -17,6 +18,8 @@ export interface DrawerDef {
   id: DrawerId
   label: string
   content: ComponentType
+  /** Wide enough for charts side by side. */
+  wide?: boolean
 }
 
 /**
@@ -62,7 +65,11 @@ export function Rail({ drawers }: { drawers: DrawerDef[] }) {
       </nav>
 
       {drawer && Content && (
-        <aside id="drawer" className={`drawer drawer-${drawer.id} panel`} aria-label={drawer.label}>
+        <aside
+          id="drawer"
+          className={`drawer drawer-${drawer.id}${drawer.wide ? ' drawer-wide' : ''} panel`}
+          aria-label={drawer.label}
+        >
           <div className="drawer-head">
             <span className="drawer-title">{drawer.label}</span>
             <button type="button" className="image-close" aria-label="Close" onClick={() => set('openDrawer', null)}>

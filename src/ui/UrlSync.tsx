@@ -56,6 +56,10 @@ export function useInitialUrlState() {
     }
     if (initial.ayanamsa) store.set('ayanamsa', initial.ayanamsa)
     if (initial.skyTime !== undefined) store.setSkyTime(initial.skyTime)
+    if (initial.chart) {
+      store.set('openDrawer', 'chart')
+      if (initial.chart.title) store.set('chartTitle', initial.chart.title)
+    }
     if (initial.brush) {
       store.set('showHrDiagram', true)
       store.setHrBrush(initial.brush)
@@ -124,6 +128,7 @@ export function UrlSync({ defaults = MAIN_PAGE }: { defaults?: PageDefaults }) {
         // A fixed moment implies its own epoch, so only one of the two is written.
         ...(state.skyTime !== null ? { skyTime: state.skyTime } : state.years !== 0 ? { years: state.years } : {}),
         ...(state.ayanamsa !== 'lahiri' ? { ayanamsa: state.ayanamsa } : {}),
+        ...(state.openDrawer === 'chart' ? { chart: state.chartTitle.trim() ? { title: state.chartTitle.trim() } : {} } : {}),
         ...(state.observerSet
           ? {
               location: {

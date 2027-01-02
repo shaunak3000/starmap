@@ -14,7 +14,7 @@ import { constellationSkyFrame, constellationVantage } from '../lib/constellatio
 import { galacticToEquatorial } from '../lib/astro.ts'
 import { galacticCentre } from '../lib/galaxy.ts'
 import { type AyanamsaSystem, decimalYear } from '../lib/jyotish.ts'
-import type { GrahaPosition } from '../lib/grahas.ts'
+import type { GrahaPosition, LagnaPosition } from '../lib/grahas.ts'
 
 /**
  * How star size is derived.
@@ -83,7 +83,8 @@ export interface CameraPose {
 /** The latitude the visibility notes already assume for northern viewers. */
 const DEFAULT_OBSERVER_LAT_DEG = 40
 
-export type DrawerId = 'view' | 'time' | 'layers' | 'figures' | 'display' | 'about' | 'moment' | 'jyotish'
+export type DrawerId =
+  | 'view' | 'time' | 'layers' | 'figures' | 'display' | 'about' | 'moment' | 'jyotish' | 'chart'
 
 const OBSERVER_KEY = 'starmap.observer'
 
@@ -171,8 +172,12 @@ interface StarmapState {
   skyTime: number | null
   /** Sets the moment, and the epoch offset with it so the stars agree. */
   setSkyTime: (ms: number | null) => void
-  /** Published by the graha panel once astronomy-engine has computed them. */
+  /** Computed on the Jyotish page once astronomy-engine has loaded. */
   grahaPositions: GrahaPosition[] | null
+  /** The rising degree for the place and moment, computed alongside. */
+  lagnaPosition: LagnaPosition | null
+  /** The chart sheet's title, e.g. whose birth chart it is. */
+  chartTitle: string
   /** Turns the planetarium view toward a direction in data space. */
   lookToward: (direction: [number, number, number]) => void
   /** Current grid cell size in parsecs, published by AxisGrid. */
@@ -301,6 +306,8 @@ export const useStarmap = create<StarmapState>((set, get) => ({
       years: ms === null ? 0 : decimalYear(new Date(ms)) - decimalYear(new Date()),
     }),
   grahaPositions: null,
+  lagnaPosition: null,
+  chartTitle: '',
   gridStepPc: 10,
   years: 0,
   hrBrush: null,

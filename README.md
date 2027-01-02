@@ -62,8 +62,14 @@ the hash it wrote, so none of them is a link nobody has opened.
   the sidereal zodiac (Lahiri or True Chitra) drawn over the stars, the nine
   grahas marked and tabulated (rashi, nakshatra, pada, retrograde, combust),
   and a precession explainer. One moment drives the horizon, the grahas and
-  the stars. Positions only; it makes no predictions. Same codebase and data
-  as the star map; `npm run check:jyotish` drives it in a browser.
+  the stars. Pick the place by town name (its historical time zone comes
+  with it, so a birth time is read as local clock time there) and the date
+  and time, and the Chart sheet draws North and South Indian rashi charts
+  (whole-sign houses from the Lagna), a positions table and a picture of the
+  sky above that place, each downloadable as PNG or SVG, printable or
+  savable as PDF, and shareable as a link. Positions only; it makes no
+  predictions. Same codebase and data as the star map;
+  `npm run check:jyotish` drives it in a browser.
 - **Pick a figure and see it as we do.** Choosing one from the list turns
   Earth view to face it and zooms to frame it; "See it in 3D" then flies out
   side-on, where its stars' real depths pull it apart.

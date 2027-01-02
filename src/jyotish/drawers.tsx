@@ -14,6 +14,7 @@ import { Section, Segmented, Toggle } from '../ui/controls.tsx'
 import { FigureControls, LayerControls, SourcesSection } from '../ui/LayersPanel.tsx'
 import type { DrawerDef } from '../ui/Rail.tsx'
 import { LocationControls, ShareSection, ViewpointSection } from '../ui/ViewPanel.tsx'
+import { ChartSheet } from './ChartSheet.tsx'
 import { formatMoment, toLocalInput, useSkyMoment } from './moment.ts'
 
 const HOUR_MS = 3_600_000
@@ -169,6 +170,7 @@ export const JYOTISH_DRAWERS: DrawerDef[] = [
   { id: 'view', label: 'Sky', content: SkyControls },
   { id: 'moment', label: 'Moment', content: MomentControls },
   { id: 'jyotish', label: 'Jyotish', content: JyotishControls },
+  { id: 'chart', label: 'Chart', content: ChartSheet, wide: true },
   { id: 'layers', label: 'Layers', content: LayerControls },
   { id: 'figures', label: 'Figures', content: FigureControls },
   { id: 'about', label: 'About', content: JyotishAbout },

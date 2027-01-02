@@ -1,7 +1,8 @@
-import { Body, GeoVector, MakeTime } from 'astronomy-engine'
+import { Body, GeoVector, MakeTime, RotateVector, Rotation_EQD_EQJ, SiderealTime, Vector } from 'astronomy-engine'
 import type { Vec3 } from './astro.ts'
 import {
   type AyanamsaSystem,
+  OBLIQUITY_J2000_DEG,
   PRECESSION_DEG_PER_YEAR,
   equatorialFromEcliptic,
   siderealPosition,
@@ -47,6 +48,7 @@ export const GRAHAS: GrahaDefinition[] = [
 export interface GrahaPosition extends SiderealPosition {
   id: GrahaId
   name: string
+  native: string
   colour: string
   /** Unit vector in the catalogue frame. */
   direction: Vec3
@@ -103,6 +105,7 @@ export function grahaPositions(date: Date, system: AyanamsaSystem): GrahaPositio
     return {
       id: definition.id,
       name: definition.name,
+      native: definition.native,
       colour: definition.colour,
       direction: dir,
       ...position,
@@ -110,4 +113,39 @@ export function grahaPositions(date: Date, system: AyanamsaSystem): GrahaPositio
       combust: limit !== undefined && Math.abs(wrapped(sun.lonDeg, position.lonDeg)) < limit,
     }
   })
+}
+
+export interface LagnaPosition extends SiderealPosition {
+  /** Unit vector in the catalogue frame: where the rising degree sits on the eastern horizon. */
+  direction: Vec3
+}
+
+/**
+ * The Lagna (ascendant): the degree of the ecliptic rising on the eastern
+ * horizon at a place and moment. The zenith is built in the true equator of
+ * date from apparent sidereal time and rotated into J2000, where it meets the
+ * J2000 ecliptic the zodiac is measured on; the rising one of the two
+ * crossings is the one to the east.
+ */
+export function lagna(date: Date, latDeg: number, lonDeg: number, system: AyanamsaSystem): LagnaPosition {
+  const time = MakeTime(date)
+  const rad = Math.PI / 180
+  const ra = (SiderealTime(time) * 15 + lonDeg) * rad
+  const dec = latDeg * rad
+  const ofDate = new Vector(Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec), time)
+  const z = RotateVector(Rotation_EQD_EQJ(time), ofDate)
+  const zenith: Vec3 = [z.x, z.y, z.z]
+
+  const e = OBLIQUITY_J2000_DEG * rad
+  const eclipticPole: Vec3 = [0, -Math.sin(e), Math.cos(e)]
+  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+  // East is the celestial pole crossed with the zenith.
+  const east = cross([0, 0, 1], zenith)
+  let rising = cross(zenith, eclipticPole)
+  if (dot(rising, east) < 0) rising = [-rising[0], -rising[1], -rising[2]]
+  const length = Math.hypot(...rising)
+  const direction: Vec3 = [rising[0] / length, rising[1] / length, rising[2] / length]
+  return { direction, ...siderealPosition(direction, system) }
 }
