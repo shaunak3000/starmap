@@ -367,6 +367,7 @@ drag, so a marker test passes just as happily with the sign inverted.
 - [ESA/Hubble](https://esahubble.org/) and [ESA/Webb](https://esawebb.org/) images, CC BY 4.0,
   per-image credits in `public/catalog/images.json`.
 - [astronomy-engine](https://github.com/cosinekitty/astronomy) (MIT) for the grahas.
+- [GeoNames](https://www.geonames.org/) (CC BY 4.0): towns of 15,000+ people with their time zones, for the place search (`npm run data:places`).
 - [NASA Roman Space Telescope first images](https://science.nasa.gov/mission/roman-space-telescope/first-images)
   (7 Dec 2026): Orion, Carina, the LMC, Fornax A and the Milky Way core. NASA
   media, no US copyright; credit NASA, STScI, Caltech/IPAC.

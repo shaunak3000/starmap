@@ -14,6 +14,7 @@ export function GrahaPanel() {
   const ayanamsa = useStarmap((state) => state.ayanamsa)
   const positions = useStarmap((state) => state.grahaPositions)
   const following = useStarmap((state) => state.skyTime === null)
+  const timeZone = useStarmap((state) => state.observerTimeZone)
   const set = useStarmap((state) => state.set)
   const lookToward = useStarmap((state) => state.lookToward)
   const [module, setModule] = useState<GrahaModule | null>(null)
@@ -40,7 +41,7 @@ export function GrahaPanel() {
       </div>
 
       <button type="button" className="graha-moment" onClick={() => set('openDrawer', 'moment')}>
-        <span>{formatMoment(time)}</span>
+        <span>{formatMoment(time, timeZone)}</span>
         <span className="graha-moment-change">{following ? 'now · change' : 'change'}</span>
       </button>
 

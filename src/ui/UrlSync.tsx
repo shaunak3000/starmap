@@ -50,7 +50,10 @@ export function useInitialUrlState() {
     if (initial.unit) store.set('unit', initial.unit)
     if (initial.dissolve !== undefined) store.set('dissolve', initial.dissolve)
     if (initial.years !== undefined) store.set('years', initial.years)
-    if (initial.location) store.setObserver(initial.location.latDeg, initial.location.lonDeg)
+    if (initial.location) {
+      const { latDeg, lonDeg, name, timeZone } = initial.location
+      store.setObserver(latDeg, lonDeg, { name, timeZone })
+    }
     if (initial.ayanamsa) store.set('ayanamsa', initial.ayanamsa)
     if (initial.skyTime !== undefined) store.setSkyTime(initial.skyTime)
     if (initial.brush) {
@@ -121,7 +124,16 @@ export function UrlSync({ defaults = MAIN_PAGE }: { defaults?: PageDefaults }) {
         // A fixed moment implies its own epoch, so only one of the two is written.
         ...(state.skyTime !== null ? { skyTime: state.skyTime } : state.years !== 0 ? { years: state.years } : {}),
         ...(state.ayanamsa !== 'lahiri' ? { ayanamsa: state.ayanamsa } : {}),
-        ...(state.observerSet ? { location: { latDeg: state.observerLatDeg, lonDeg: state.observerLonDeg } } : {}),
+        ...(state.observerSet
+          ? {
+              location: {
+                latDeg: state.observerLatDeg,
+                lonDeg: state.observerLonDeg,
+                ...(state.observerName ? { name: state.observerName } : {}),
+                timeZone: state.observerTimeZone,
+              },
+            }
+          : {}),
         ...(state.hrBrush ? { brush: state.hrBrush } : {}),
       }
 

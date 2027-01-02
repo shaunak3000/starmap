@@ -59,6 +59,26 @@ async function main() {
   const moonMove = ((after.moonLon - before.moonLon + 540) % 360) - 180
   check('and the Moon has moved east by about 3°', moonMove > 2 && moonMove < 5, `${moonMove.toFixed(2)}°`)
 
+  // Pick a town by name; a time entered then means clock time there.
+  await page.evaluate(`window.__starmap.getState().set('openDrawer', 'view')`)
+  await page.getByRole('combobox', { name: 'Search a town or city' }).fill('Poona')
+  await page.waitForSelector('.place-results [role=option]', { timeout: 15000 })
+  const first = (await page.locator('.place-results [role=option]').first().textContent()) ?? ''
+  check('searching an old name finds the town', first.startsWith('Pune'), first)
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  const picked = (await page.evaluate(`(() => {
+    const s = window.__starmap.getState()
+    return { name: s.observerName, zone: s.observerTimeZone, lat: s.observerLatDeg }
+  })()`)) as { name: string; zone: string; lat: number }
+  check('picking it sets the place and its time zone', picked.zone === 'Asia/Kolkata' && Math.abs(picked.lat - 18.52) < 0.05, `${picked.name} · ${picked.zone}`)
+
+  await page.evaluate(`window.__starmap.getState().set('openDrawer', 'moment')`)
+  await page.getByLabel('Date and time').fill('1990-05-17T09:12')
+  await page.waitForTimeout(300)
+  const birth = (await page.evaluate(`new Date(window.__starmap.getState().skyTime).toISOString()`)) as string
+  check('a birth time there is read as IST', birth === '1990-05-17T03:42:00.000Z', birth)
+
   // The precession explainer's button lands on the coincidence.
   await page.evaluate(`window.__starmap.getState().set('openDrawer', 'jyotish')`)
   await page.getByRole('checkbox', { name: 'Tropical zodiac' }).check()

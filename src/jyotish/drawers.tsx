@@ -8,6 +8,7 @@ import {
   formatEra,
   wrapDegrees,
 } from '../lib/jyotish.ts'
+import { formatOffset, fromInputValue, offsetMinutes, zonedToUtc } from '../lib/zoned-time.ts'
 import { useStarmap } from '../state/store.ts'
 import { Section, Segmented, Toggle } from '../ui/controls.tsx'
 import { FigureControls, LayerControls, SourcesSection } from '../ui/LayersPanel.tsx'
@@ -42,6 +43,8 @@ function MomentControls() {
   const following = useStarmap((state) => state.skyTime === null)
   const ayanamsa = useStarmap((state) => state.ayanamsa)
   const setSkyTime = useStarmap((state) => state.setSkyTime)
+  const timeZone = useStarmap((state) => state.observerTimeZone)
+  const place = useStarmap((state) => state.observerName)
 
   const steps: [string, number][] = [
     ['−1 day', -DAY_MS],
@@ -59,10 +62,10 @@ function MomentControls() {
           aria-label="Date and time"
           min="0001-01-01T00:00"
           max="9999-12-31T23:59"
-          value={toLocalInput(time)}
+          value={toLocalInput(time, timeZone)}
           onChange={(event) => {
-            const ms = new Date(event.target.value).getTime()
-            if (Number.isFinite(ms)) setSkyTime(ms)
+            const wall = fromInputValue(event.target.value)
+            if (wall) setSkyTime(zonedToUtc(wall, timeZone))
           }}
         />
         <div className="button-row">
@@ -76,8 +79,10 @@ function MomentControls() {
           Now
         </button>
         <p className="hint">
-          {following ? 'Following the clock: ' : 'Showing '}
-          {formatMoment(time)}, your local time. The horizon, the grahas and the stars all show this moment.
+          Local clock time {place ? `at ${place.split(',')[0]}` : 'where you stand'} ({timeZone.replace(/_/g, ' ')},{' '}
+          {formatOffset(offsetMinutes(time, timeZone))} on this date
+          {following ? '; following the clock now' : ''}). Change the place in Sky. The horizon, the grahas and
+          the stars all show this moment.
         </p>
       </Section>
       <Section title="Ayanamsa on this date">
@@ -129,7 +134,7 @@ function JyotishControls() {
           <p className="hint">
             The March equinox slides west about 1° every 72 years, so the two zodiacs drift apart. The blue arc
             between them is the ayanamsa: {formatDegrees(wrapDegrees(ayanamsaDeg(state.ayanamsa, decimalYear(new Date(time)))))}{' '}
-            on {formatMoment(time)}.
+            on {formatMoment(time, state.observerTimeZone)}.
           </p>
           <button type="button" className="button ghost" onClick={() => state.setSkyTime(momentOfYear(coincided))}>
             Go to {formatEra(coincided)}, when they coincided

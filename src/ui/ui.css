@@ -1290,6 +1290,79 @@
   user-select: none;
 }
 
+.place-search {
+  position: relative;
+}
+
+.place-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.3rem;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.place-input:focus {
+  outline: none;
+  border-color: rgba(124, 198, 255, 0.55);
+}
+
+.place-results {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  background: #0c1018;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0.4rem;
+  box-shadow: 0 0.6rem 1.4rem rgba(0, 0, 0, 0.55);
+}
+
+.place-results li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+
+.place-results li[aria-selected='true'] {
+  background: rgba(124, 198, 255, 0.14);
+}
+
+.place-name {
+  font-size: 0.78rem;
+}
+
+.place-detail {
+  font-size: 0.64rem;
+  color: var(--fg-dim);
+}
+
+.place-current {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.place-current-name {
+  font-size: 0.78rem;
+}
+
+.place-current-detail {
+  font-size: 0.64rem;
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+
 .location-row {
   display: flex;
   gap: 0.35rem;

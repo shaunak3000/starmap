@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { toInputValue, wallTimeAt } from '../lib/zoned-time.ts'
 import { useStarmap } from '../state/store.ts'
 
 /** The Moon moves about half an arcminute a minute, so a minute's tick is plenty. */
@@ -19,15 +20,15 @@ export function useSkyMoment(): number {
   return skyTime ?? now
 }
 
-/** datetime-local wants local wall time without a zone. */
-export function toLocalInput(ms: number): string {
-  const date = new Date(ms)
-  return new Date(ms - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+/** A moment as a datetime-local value, in the clock of `timeZone`. */
+export function toLocalInput(ms: number, timeZone: string): string {
+  return toInputValue(wallTimeAt(ms, timeZone))
 }
 
-/** "Fri 1 Jan 2027, 14:05" in the viewer's own time. */
-export function formatMoment(ms: number): string {
+/** "Fri 1 Jan 2027, 18:05" on the clock of `timeZone`. */
+export function formatMoment(ms: number, timeZone: string): string {
   return new Date(ms).toLocaleString(undefined, {
+    timeZone,
     weekday: 'short',
     day: 'numeric',
     month: 'short',

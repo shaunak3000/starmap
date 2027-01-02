@@ -139,6 +139,11 @@ export const ATTRIBUTION = [
     license: 'NASA media: no US copyright; credit NASA',
   },
   {
+    name: 'Places and time zones: GeoNames cities15000 (towns of 15,000+ people)',
+    url: 'https://www.geonames.org/',
+    license: 'CC BY 4.0',
+  },
+  {
     name: 'JWST observation metadata: STScI MAST',
     url: 'https://mast.stsci.edu/',
     license: 'Open data, credit STScI/MAST',

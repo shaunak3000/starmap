@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { CATALOGUE_RADIUS_PC, type FieldTier } from '../lib/catalog-format.ts'
 import type { LabelCandidate } from '../scene/labels.ts'
 import { longitudeFromTimeZone } from '../lib/orientation.ts'
+import { isTimeZone } from '../lib/zoned-time.ts'
 import {
   DEFAULT_CULTURE,
   type LoadedCatalog,
@@ -91,7 +92,15 @@ const OBSERVER_KEY = 'starmap.observer'
  * visitor does not have to enter it again. Private browsing can refuse storage;
  * the default then applies.
  */
-function readObserver(): { latDeg: number; lonDeg: number } | null {
+/** Where Earth view stands: a point, and when it came from the town list, its name and time zone. */
+export interface ObserverPlace {
+  latDeg: number
+  lonDeg: number
+  name?: string
+  timeZone?: string
+}
+
+function readObserver(): ObserverPlace | null {
   try {
     const stored = JSON.parse(window.localStorage.getItem(OBSERVER_KEY) ?? 'null')
     if (Number.isFinite(stored?.latDeg) && Number.isFinite(stored?.lonDeg)) return stored
@@ -101,15 +110,19 @@ function readObserver(): { latDeg: number; lonDeg: number } | null {
   return null
 }
 
-function persistObserver(latDeg: number, lonDeg: number): void {
+function persistObserver(place: ObserverPlace): void {
   try {
-    window.localStorage.setItem(OBSERVER_KEY, JSON.stringify({ latDeg, lonDeg }))
+    window.localStorage.setItem(OBSERVER_KEY, JSON.stringify(place))
   } catch {
     // Not remembered; this session still uses it.
   }
 }
 
 const storedObserver = readObserver()
+
+function browserTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+}
 
 /** Shell radius used when no figure is driving it. */
 export const DEFAULT_SPHERE_RADIUS_PC = 120
@@ -198,11 +211,18 @@ interface StarmapState {
   /** Where Earth view stands, for its horizon. */
   observerLatDeg: number
   observerLonDeg: number
+  /** The town, when picked from the list; null for typed coordinates. */
+  observerName: string | null
+  /**
+   * The place's IANA time zone, so a date and time entered there mean local
+   * clock time there. Falls back to the browser's own zone.
+   */
+  observerTimeZone: string
   /** True once the viewer has set a place, rather than the time-zone guess. */
   observerSet: boolean
   /** Draw the horizon and dim the ground in Earth view. */
   showHorizon: boolean
-  setObserver: (latDeg: number, lonDeg: number) => void
+  setObserver: (latDeg: number, lonDeg: number, details?: { name?: string; timeZone?: string }) => void
   /** Metres-per-second equivalent for fly mode, in parsecs per second. */
   flySpeed: number
   /** Live camera distance from the Sun, mirrored out of the rig for the HUD. */
@@ -304,14 +324,19 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   observerLatDeg: storedObserver?.latDeg ?? DEFAULT_OBSERVER_LAT_DEG,
   observerLonDeg: storedObserver?.lonDeg ?? longitudeFromTimeZone(new Date()),
   observerSet: storedObserver !== null,
+  observerName: storedObserver?.name ?? null,
+  observerTimeZone: storedObserver?.timeZone ?? browserTimeZone(),
   showHorizon: true,
-  setObserver: (latDeg, lonDeg) => {
+  setObserver: (latDeg, lonDeg, details) => {
     const observerLatDeg = Math.max(-90, Math.min(90, latDeg))
     const observerLonDeg = ((((lonDeg + 180) % 360) + 360) % 360) - 180
-    persistObserver(observerLatDeg, observerLonDeg)
+    const timeZone = details?.timeZone && isTimeZone(details.timeZone) ? details.timeZone : browserTimeZone()
+    persistObserver({ latDeg: observerLatDeg, lonDeg: observerLonDeg, name: details?.name, timeZone })
     set({
       observerLatDeg,
       observerLonDeg,
+      observerName: details?.name ?? null,
+      observerTimeZone: timeZone,
       observerSet: true,
       // Visibility notes follow the hemisphere the viewer is standing in.
       viewerNorth: latDeg >= 0,

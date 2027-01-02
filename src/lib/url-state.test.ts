@@ -68,6 +68,15 @@ describe('round trip', () => {
     expect(old.fov).toBe(60)
   })
 
+  it('round-trips a named place with its time zone', () => {
+    const state: UrlState = { location: { latDeg: 18.52, lonDeg: 73.86, name: 'Pune', timeZone: 'Asia/Kolkata' } }
+    expect(roundTrip(state)).toEqual(state)
+  })
+
+  it('drops a time zone that is not shaped like one', () => {
+    expect(decodeUrlState('#loc=18.52,73.86&tz=<script>').location?.timeZone).toBeUndefined()
+  })
+
   it('round-trips a hand-set location', () => {
     const state: UrlState = { location: { latDeg: 18.52, lonDeg: 73.86 } }
     expect(roundTrip(state)).toEqual(state)

@@ -26,7 +26,7 @@ export interface UrlState {
   dissolve?: number
   years?: number
   /** Earth view's observer, only when set by hand. */
-  location?: { latDeg: number; lonDeg: number }
+  location?: { latDeg: number; lonDeg: number; name?: string; timeZone?: string }
   ayanamsa?: AyanamsaSystem
   /** A fixed moment for the sky, in ms; absent means "now". */
   skyTime?: number
@@ -123,7 +123,11 @@ export function encodeUrlState(state: UrlState): string {
   if (state.unit) params.set('u', state.unit)
   if (state.dissolve !== undefined) params.set('dep', String(round(state.dissolve, 2)))
   if (state.years !== undefined && state.years !== 0) params.set('yr', String(Math.round(state.years)))
-  if (state.location) params.set('loc', `${round(state.location.latDeg, 2)},${round(state.location.lonDeg, 2)}`)
+  if (state.location) {
+    params.set('loc', `${round(state.location.latDeg, 2)},${round(state.location.lonDeg, 2)}`)
+    if (state.location.name) params.set('place', state.location.name)
+    if (state.location.timeZone) params.set('tz', state.location.timeZone)
+  }
   if (state.ayanamsa) params.set('aya', state.ayanamsa)
   // UTC to the minute: the Moon moves about half an arcminute in that time.
   if (state.skyTime !== undefined) params.set('at', new Date(state.skyTime).toISOString().slice(0, 16) + 'Z')
@@ -195,7 +199,15 @@ export function decodeUrlState(hash: string): UrlState {
 
   const loc = params.get('loc')?.split(',').map(Number)
   if (loc?.length === 2 && loc.every(Number.isFinite) && Math.abs(loc[0]) <= 90 && Math.abs(loc[1]) <= 180) {
-    state.location = { latDeg: loc[0], lonDeg: loc[1] }
+    const name = params.get('place')
+    const timeZone = params.get('tz')
+    state.location = {
+      latDeg: loc[0],
+      lonDeg: loc[1],
+      ...(name ? { name: name.slice(0, 80) } : {}),
+      // Only a zone shaped like an IANA name; the store checks the browser knows it.
+      ...(timeZone && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(timeZone) ? { timeZone } : {}),
+    }
   }
 
   const ayanamsa = params.get('aya')
