@@ -57,6 +57,13 @@ the hash it wrote, so none of them is a link nobody has opened.
 - **Season and hemisphere** for every figure, derived from its own stars: the
   month it transits at local midnight, its transit altitude from mid-northern
   and mid-southern latitudes, and whether it is circumpolar or never rises.
+- **A Jyotish sister page** at [`/jyotish/`](https://shaunak3000.github.io/starmap/jyotish/):
+  the real sky for a place and a moment, opening on the 27 nakshatras, with
+  the sidereal zodiac (Lahiri or True Chitra) drawn over the stars, the nine
+  grahas marked and tabulated (rashi, nakshatra, pada, retrograde, combust),
+  and a precession explainer. One moment drives the horizon, the grahas and
+  the stars. Positions only; it makes no predictions. Same codebase and data
+  as the star map; `npm run check:jyotish` drives it in a browser.
 - **Pick a figure and see it as we do.** Choosing one from the list turns
   Earth view to face it and zooms to frame it; "See it in 3D" then flies out
   side-on, where its stars' real depths pull it apart.
@@ -359,6 +366,7 @@ drag, so a marker test passes just as happily with the sign inverted.
 - [OpenNGC](https://github.com/mattiaverga/OpenNGC) (v20231203, CC BY-SA 4.0) deep-sky objects.
 - [ESA/Hubble](https://esahubble.org/) and [ESA/Webb](https://esawebb.org/) images, CC BY 4.0,
   per-image credits in `public/catalog/images.json`.
+- [astronomy-engine](https://github.com/cosinekitty/astronomy) (MIT) for the grahas.
 - [NASA Roman Space Telescope first images](https://science.nasa.gov/mission/roman-space-telescope/first-images)
   (7 Dec 2026): Orion, Carina, the LMC, Fornax A and the Milky Way core. NASA
   media, no US copyright; credit NASA, STScI, Caltech/IPAC.

@@ -95,9 +95,14 @@ async function main() {
     `${authored.distance} -> ${restored.distance} pc`,
   )
   // q and -q are the same orientation, hence the absolute dot product.
+  // The readings are rounded, so normalise before comparing.
+  const unit = (q: number[]) => {
+    const n = Math.hypot(...q)
+    return q.map((v) => v / n)
+  }
   const headingDot =
     restored.orientation && authored.orientation
-      ? Math.abs(restored.orientation.reduce((sum, v, i) => sum + v * authored.orientation![i], 0))
+      ? Math.abs(unit(restored.orientation).reduce((sum, v, i) => sum + v * unit(authored.orientation!)[i], 0))
       : 0
   check('restores the heading', headingDot > 0.9999, `${authored.orientation} -> ${restored.orientation}`)
   check('a shared link suppresses the intro tour', await visitor.evaluate('window.__starmap.getState().tourStep === null'))

@@ -46,8 +46,8 @@ export function Horizon() {
 
   useFrame(() => {
     if (!group.current) return
-    const { observerLatDeg, observerLonDeg } = useStarmap.getState()
-    scratch.zenith.set(...zenithInCatalogue(observerLatDeg, observerLonDeg, new Date()))
+    const { observerLatDeg, observerLonDeg, skyTime } = useStarmap.getState()
+    scratch.zenith.set(...zenithInCatalogue(observerLatDeg, observerLonDeg, new Date(skyTime ?? Date.now())))
     const basis = horizonBasis(scratch.zenith, scratch.pole)
     scratch.west.copy(basis.east).negate()
     scratch.m.makeBasis(basis.north, scratch.west, basis.up)

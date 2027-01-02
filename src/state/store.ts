@@ -12,6 +12,8 @@ import {
 import { constellationSkyFrame, constellationVantage } from '../lib/constellation-view.ts'
 import { galacticToEquatorial } from '../lib/astro.ts'
 import { galacticCentre } from '../lib/galaxy.ts'
+import { type AyanamsaSystem, decimalYear } from '../lib/jyotish.ts'
+import type { GrahaPosition } from '../lib/grahas.ts'
 
 /**
  * How star size is derived.
@@ -80,7 +82,34 @@ export interface CameraPose {
 /** The latitude the visibility notes already assume for northern viewers. */
 const DEFAULT_OBSERVER_LAT_DEG = 40
 
-export type DrawerId = 'view' | 'time' | 'layers' | 'figures' | 'display' | 'about'
+export type DrawerId = 'view' | 'time' | 'layers' | 'figures' | 'display' | 'about' | 'moment' | 'jyotish'
+
+const OBSERVER_KEY = 'starmap.observer'
+
+/**
+ * A place set once is remembered, on both pages (they share an origin), so a
+ * visitor does not have to enter it again. Private browsing can refuse storage;
+ * the default then applies.
+ */
+function readObserver(): { latDeg: number; lonDeg: number } | null {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(OBSERVER_KEY) ?? 'null')
+    if (Number.isFinite(stored?.latDeg) && Number.isFinite(stored?.lonDeg)) return stored
+  } catch {
+    // Fall through to the default.
+  }
+  return null
+}
+
+function persistObserver(latDeg: number, lonDeg: number): void {
+  try {
+    window.localStorage.setItem(OBSERVER_KEY, JSON.stringify({ latDeg, lonDeg }))
+  } catch {
+    // Not remembered; this session still uses it.
+  }
+}
+
+const storedObserver = readObserver()
 
 /** Shell radius used when no figure is driving it. */
 export const DEFAULT_SPHERE_RADIUS_PC = 120
@@ -115,6 +144,24 @@ interface StarmapState {
   showGalaxy: boolean
   /** Hide everything except the current selection. */
   isolate: boolean
+  /** Jyotish sidereal zodiac: rashis, nakshatras and padas along the ecliptic. */
+  showZodiac: boolean
+  ayanamsa: AyanamsaSystem
+  /** The tropical zodiac and equinox beside the sidereal one, moving with the epoch. */
+  showTropical: boolean
+  /** Sun, Moon, planets and lunar nodes for the sky's moment. */
+  showGrahas: boolean
+  /**
+   * The moment the sky is shown for, in ms since 1970; null follows the clock.
+   * The horizon, the grahas and (through `years`) the stars all use it.
+   */
+  skyTime: number | null
+  /** Sets the moment, and the epoch offset with it so the stars agree. */
+  setSkyTime: (ms: number | null) => void
+  /** Published by the graha panel once astronomy-engine has computed them. */
+  grahaPositions: GrahaPosition[] | null
+  /** Turns the planetarium view toward a direction in data space. */
+  lookToward: (direction: [number, number, number]) => void
   /** Current grid cell size in parsecs, published by AxisGrid. */
   gridStepPc: number
   /** Epoch offset from today, in years. Drives proper motion. */
@@ -223,6 +270,17 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   showLabels: true,
   showGalaxy: false,
   isolate: false,
+  showZodiac: false,
+  ayanamsa: 'lahiri',
+  showTropical: false,
+  showGrahas: false,
+  skyTime: null,
+  setSkyTime: (ms) =>
+    set({
+      skyTime: ms,
+      years: ms === null ? 0 : decimalYear(new Date(ms)) - decimalYear(new Date()),
+    }),
+  grahaPositions: null,
   gridStepPc: 10,
   years: 0,
   hrBrush: null,
@@ -242,19 +300,23 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   tourStep: null,
   skyCulture: DEFAULT_CULTURE,
   cultureLoading: false,
-  viewerNorth: true,
-  observerLatDeg: DEFAULT_OBSERVER_LAT_DEG,
-  observerLonDeg: longitudeFromTimeZone(new Date()),
-  observerSet: false,
+  viewerNorth: (storedObserver?.latDeg ?? DEFAULT_OBSERVER_LAT_DEG) >= 0,
+  observerLatDeg: storedObserver?.latDeg ?? DEFAULT_OBSERVER_LAT_DEG,
+  observerLonDeg: storedObserver?.lonDeg ?? longitudeFromTimeZone(new Date()),
+  observerSet: storedObserver !== null,
   showHorizon: true,
-  setObserver: (latDeg, lonDeg) =>
+  setObserver: (latDeg, lonDeg) => {
+    const observerLatDeg = Math.max(-90, Math.min(90, latDeg))
+    const observerLonDeg = ((((lonDeg + 180) % 360) + 360) % 360) - 180
+    persistObserver(observerLatDeg, observerLonDeg)
     set({
-      observerLatDeg: Math.max(-90, Math.min(90, latDeg)),
-      observerLonDeg: ((((lonDeg + 180) % 360) + 360) % 360) - 180,
+      observerLatDeg,
+      observerLonDeg,
       observerSet: true,
       // Visibility notes follow the hemisphere the viewer is standing in.
       viewerNorth: latDeg >= 0,
-    }),
+    })
+  },
   flySpeed: 5,
   cameraDistancePc: 60,
   cameraPose: null,
@@ -265,7 +327,9 @@ export const useStarmap = create<StarmapState>((set, get) => ({
   init: async () => {
     set({ loading: true, error: null })
     try {
-      const catalog = await loadCatalog()
+      // A page can choose its culture before init; the Jyotish page opens on
+      // the nakshatras.
+      const catalog = await loadCatalog(get().skyCulture)
       set({ catalog, loading: false })
     } catch (error) {
       set({
@@ -408,6 +472,12 @@ export const useStarmap = create<StarmapState>((set, get) => ({
         distance: 0,
         token: (state.focusRequest?.token ?? 0) + 1,
       },
+    })),
+
+  lookToward: ([x, y, z]) =>
+    set((state) => ({
+      cameraMode: 'earth',
+      focusRequest: { lookFrom: [-x, -y, -z], token: (state.focusRequest?.token ?? 0) + 1 },
     })),
 
   focusOn: (position, distance = 4, lookFrom) =>

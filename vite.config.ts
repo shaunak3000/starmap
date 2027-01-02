@@ -10,5 +10,13 @@ export default defineConfig({
   base: process.env.BASE_PATH || '/',
   build: {
     target: 'es2022',
+    // Two pages over one codebase: the 3D star map, and its Jyotish sister
+    // page at /jyotish/.
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        jyotish: 'jyotish/index.html',
+      },
+    },
   },
 })

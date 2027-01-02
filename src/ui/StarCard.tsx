@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { colourName } from '../lib/astro.ts'
+import { NAKSHATRAS, RASHIS, formatDegrees, siderealPosition } from '../lib/jyotish.ts'
 import type { StarNote } from '../lib/catalog-format.ts'
 import { starInfo } from '../lib/star-info.ts'
 import { useStarmap } from '../state/store.ts'
@@ -10,6 +11,8 @@ export function StarCard() {
   const unit = useStarmap((state) => state.unit)
   const select = useStarmap((state) => state.select)
   const focusOn = useStarmap((state) => state.focusOn)
+  const showZodiac = useStarmap((state) => state.showZodiac)
+  const ayanamsa = useStarmap((state) => state.ayanamsa)
 
   const info = useMemo(() => {
     if (!catalog || !selection) return null
@@ -17,6 +20,9 @@ export function StarCard() {
   }, [catalog, selection])
 
   if (!info) return null
+
+  // Proper motion is ignored: a few arcseconds a century, far below a pada.
+  const sidereal = showZodiac ? siderealPosition(info.position, ayanamsa) : null
 
   const distance =
     unit === 'pc'
@@ -69,6 +75,21 @@ export function StarCard() {
           <>
             <dt>Constellation</dt>
             <dd>{info.meta.con}</dd>
+          </>
+        )}
+
+        {sidereal && (
+          <>
+            <dt>Rashi</dt>
+            <dd>
+              {RASHIS[sidereal.rashi].name} {formatDegrees(sidereal.degInRashi, false)}
+            </dd>
+            <dt>Nakshatra</dt>
+            <dd>
+              {NAKSHATRAS[sidereal.nakshatra].name} · pada {sidereal.pada}
+            </dd>
+            <dt>Ecliptic lat</dt>
+            <dd>{formatDegrees(sidereal.latDeg, false)}</dd>
           </>
         )}
       </dl>

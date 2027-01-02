@@ -149,9 +149,9 @@ export function CameraRig() {
   /** The observer's horizon right now, in world space. */
   const basisRef = useRef<HorizonBasis | null>(null)
   const currentBasis = (): HorizonBasis => {
-    const { observerLatDeg, observerLonDeg } = useStarmap.getState()
+    const { observerLatDeg, observerLonDeg, skyTime } = useStarmap.getState()
     scratch.zenith
-      .set(...zenithInCatalogue(observerLatDeg, observerLonDeg, new Date()))
+      .set(...zenithInCatalogue(observerLatDeg, observerLonDeg, new Date(skyTime ?? Date.now())))
       .transformDirection(dataToWorldRef.current)
     scratch.pole.set(0, 0, 1).transformDirection(dataToWorldRef.current)
     basisRef.current = horizonBasis(scratch.zenith, scratch.pole, basisRef.current ?? undefined)

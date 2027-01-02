@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Scene } from './scene/Scene.tsx'
@@ -10,8 +10,8 @@ import { LabelLayer } from './ui/LabelLayer.tsx'
 import { SearchBox } from './ui/SearchBox.tsx'
 import { StarCard } from './ui/StarCard.tsx'
 import { Tour } from './ui/Tour.tsx'
-import { UrlSync } from './ui/UrlSync.tsx'
-import { Rail } from './ui/Rail.tsx'
+import { type PageDefaults, UrlSync } from './ui/UrlSync.tsx'
+import { type DrawerDef, Rail } from './ui/Rail.tsx'
 
 function LoadState() {
   const loading = useStarmap((state) => state.loading)
@@ -38,7 +38,23 @@ function LoadState() {
   return null
 }
 
-export default function App() {
+/**
+ * The shell both pages share: the sky, the rail, search, star card, image
+ * panel and HUD. Each page brings its own drawers, the defaults its share
+ * links are measured against, and any panels of its own.
+ */
+export default function App({
+  drawers,
+  defaults,
+  tour = false,
+  children,
+}: {
+  drawers: DrawerDef[]
+  defaults?: PageDefaults
+  /** The guided tour belongs to the main page. */
+  tour?: boolean
+  children?: ReactNode
+}) {
   const init = useStarmap((state) => state.init)
   const ready = useStarmap((state) => state.catalog !== null)
   const showHr = useStarmap((state) => state.showHrDiagram)
@@ -89,7 +105,7 @@ export default function App() {
 
       {ready && (
         <>
-          <Rail />
+          <Rail drawers={drawers} />
 
           <div className="top-bar">
             <SearchBox />
@@ -99,8 +115,9 @@ export default function App() {
           {showHr && <HrDiagram />}
           <Hud />
           <LabelLayer />
-          <Tour />
-          <UrlSync />
+          {tour && <Tour />}
+          {children}
+          <UrlSync defaults={defaults} />
         </>
       )}
     </div>

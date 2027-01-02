@@ -11,6 +11,8 @@ import { Galaxy } from './Galaxy.tsx'
 import { Picking } from './Picking.tsx'
 import { SelectionMarker } from './SelectionMarker.tsx'
 import { Horizon } from './Horizon.tsx'
+import { SiderealZodiac } from './SiderealZodiac.tsx'
+import { GrahaMarkers } from './GrahaMarkers.tsx'
 import { StarField } from './StarField.tsx'
 import { Sun } from './Sun.tsx'
 import { frameMatrix } from './frame.ts'
@@ -71,6 +73,8 @@ export function Scene() {
         <SelectionMarker />
         <AxisGrid />
         <Horizon />
+        <SiderealZodiac />
+        <GrahaMarkers />
       </group>
 
       {/* In planetarium mode you are standing on it, so the marker only gets in the way. */}

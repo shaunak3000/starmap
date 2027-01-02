@@ -1,5 +1,6 @@
 import { MAX_YEARS } from './proper-motion.ts'
 import { yawPitchToQuaternion } from './orientation.ts'
+import type { AyanamsaSystem } from './jyotish.ts'
 import type { CameraPose } from '../state/store.ts'
 
 /**
@@ -26,6 +27,9 @@ export interface UrlState {
   years?: number
   /** Earth view's observer, only when set by hand. */
   location?: { latDeg: number; lonDeg: number }
+  ayanamsa?: AyanamsaSystem
+  /** A fixed moment for the sky, in ms; absent means "now". */
+  skyTime?: number
   brush?: { ciMin: number; ciMax: number; magMin: number; magMax: number }
   layers?: {
     constellations?: boolean
@@ -34,11 +38,14 @@ export interface UrlState {
     galaxy?: boolean
     isolate?: boolean
     faint?: boolean
+    zodiac?: boolean
+    grahas?: boolean
+    tropical?: boolean
   }
 }
 
 /** Layer keys, in the order they are written into the hash. */
-const LAYER_KEYS = ['constellations', 'labels', 'grid', 'galaxy', 'isolate', 'faint'] as const
+const LAYER_KEYS = ['constellations', 'labels', 'grid', 'galaxy', 'isolate', 'faint', 'zodiac', 'grahas', 'tropical'] as const
 type LayerKey = (typeof LAYER_KEYS)[number]
 
 /** Short codes so the hash stays readable and paste-safe. */
@@ -49,6 +56,9 @@ const LAYER_CODES: Record<LayerKey, string> = {
   galaxy: 'w',
   isolate: 'i',
   faint: 'f',
+  zodiac: 'z',
+  grahas: 'p',
+  tropical: 't',
 }
 
 /** Enough precision to restore a view; more just bloats the link. */
@@ -114,6 +124,9 @@ export function encodeUrlState(state: UrlState): string {
   if (state.dissolve !== undefined) params.set('dep', String(round(state.dissolve, 2)))
   if (state.years !== undefined && state.years !== 0) params.set('yr', String(Math.round(state.years)))
   if (state.location) params.set('loc', `${round(state.location.latDeg, 2)},${round(state.location.lonDeg, 2)}`)
+  if (state.ayanamsa) params.set('aya', state.ayanamsa)
+  // UTC to the minute: the Moon moves about half an arcminute in that time.
+  if (state.skyTime !== undefined) params.set('at', new Date(state.skyTime).toISOString().slice(0, 16) + 'Z')
   if (state.brush) {
     params.set(
       'hr',
@@ -184,6 +197,12 @@ export function decodeUrlState(hash: string): UrlState {
   if (loc?.length === 2 && loc.every(Number.isFinite) && Math.abs(loc[0]) <= 90 && Math.abs(loc[1]) <= 180) {
     state.location = { latDeg: loc[0], lonDeg: loc[1] }
   }
+
+  const ayanamsa = params.get('aya')
+  if (ayanamsa === 'lahiri' || ayanamsa === 'chitra') state.ayanamsa = ayanamsa
+
+  const skyTime = Date.parse(params.get('at') ?? '')
+  if (Number.isFinite(skyTime)) state.skyTime = skyTime
 
   const hr = params.get('hr')
   if (hr) {

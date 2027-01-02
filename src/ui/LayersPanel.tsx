@@ -179,8 +179,6 @@ export function FigureControls() {
 
 /** Drawer contents: what the map is made of, with every source's licence. */
 export function AboutControls() {
-  const sources = useStarmap((state) => state.catalog?.manifest.sources ?? [])
-
   return (
     <>
       <div className="brand">
@@ -192,22 +190,34 @@ export function AboutControls() {
         NASA Exoplanet Archive; deep-sky list from OpenNGC. The Milky Way layer is a model: arms from Reid et
         al. (2019).
       </p>
-      <Section title="Sources">
-        <ul className="source-list">
-          {sources.map((source) => (
-            <li key={source.name}>
-              {source.url.startsWith('http') && !source.url.includes(' ') ? (
-                <a href={source.url} target="_blank" rel="noreferrer">
-                  {source.name}
-                </a>
-              ) : (
-                source.name
-              )}
-              <span>{source.license}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      <a className="page-link" href={`${import.meta.env.BASE_URL}jyotish/`}>
+        Jyotish sky: nakshatras, grahas and the sidereal zodiac →
+      </a>
+      <SourcesSection />
     </>
+  )
+}
+
+/** Every source with its licence, as the manifest lists them. */
+export function SourcesSection() {
+  const sources = useStarmap((state) => state.catalog?.manifest.sources ?? [])
+
+  return (
+    <Section title="Sources">
+      <ul className="source-list">
+        {sources.map((source) => (
+          <li key={source.name}>
+            {source.url.startsWith('http') && !source.url.includes(' ') ? (
+              <a href={source.url} target="_blank" rel="noreferrer">
+                {source.name}
+              </a>
+            ) : (
+              source.name
+            )}
+            <span>{source.license}</span>
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }

@@ -99,6 +99,26 @@ describe('epoch and population', () => {
   })
 })
 
+describe('jyotish', () => {
+  it('round-trips the Jyotish layers, a non-default ayanamsa and a fixed moment', () => {
+    const state: UrlState = {
+      ayanamsa: 'chitra',
+      skyTime: Date.UTC(1990, 4, 17, 3, 42),
+      layers: { zodiac: false, grahas: true, tropical: true },
+    }
+    expect(roundTrip(state)).toEqual(state)
+  })
+
+  it('keeps a moment before the year 1000', () => {
+    const coincidence = Date.UTC(292, 2, 21, 12, 0)
+    expect(roundTrip({ skyTime: coincidence }).skyTime).toBe(coincidence)
+  })
+
+  it('ignores an unknown ayanamsa', () => {
+    expect(decodeUrlState('aya=fagan').ayanamsa).toBeUndefined()
+  })
+})
+
 describe('defaults', () => {
   it('encodes nothing for an empty state', () => {
     expect(encodeUrlState({})).toBe('')

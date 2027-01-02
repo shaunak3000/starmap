@@ -15,6 +15,19 @@ import { useStarmap } from '../state/store.ts'
 /** Quiet period before a change is written, so a drag writes once at the end. */
 const WRITE_DELAY_MS = 400
 
+/**
+ * What a page opens with. Links record only what differs from it, so each
+ * page needs its own: the Jyotish page opens on the nakshatras, with the
+ * zodiac and grahas already on.
+ */
+export interface PageDefaults {
+  culture: string
+  zodiac: boolean
+  grahas: boolean
+}
+
+const MAIN_PAGE: PageDefaults = { culture: DEFAULT_CULTURE, zodiac: false, grahas: false }
+
 /** Reads the hash exactly once, before anything else can move the camera. */
 export function useInitialUrlState() {
   const applied = useRef(false)
@@ -38,6 +51,8 @@ export function useInitialUrlState() {
     if (initial.dissolve !== undefined) store.set('dissolve', initial.dissolve)
     if (initial.years !== undefined) store.set('years', initial.years)
     if (initial.location) store.setObserver(initial.location.latDeg, initial.location.lonDeg)
+    if (initial.ayanamsa) store.set('ayanamsa', initial.ayanamsa)
+    if (initial.skyTime !== undefined) store.setSkyTime(initial.skyTime)
     if (initial.brush) {
       store.set('showHrDiagram', true)
       store.setHrBrush(initial.brush)
@@ -51,6 +66,9 @@ export function useInitialUrlState() {
       if (layers.galaxy !== undefined) store.set('showGalaxy', layers.galaxy)
       if (layers.isolate !== undefined) store.set('isolate', layers.isolate)
       if (layers.faint) void store.enableFaintField()
+      if (layers.zodiac !== undefined) store.set('showZodiac', layers.zodiac)
+      if (layers.grahas !== undefined) store.set('showGrahas', layers.grahas)
+      if (layers.tropical !== undefined) store.set('showTropical', layers.tropical)
     }
 
     if (initial.star !== undefined) store.select(initial.star)
@@ -72,7 +90,7 @@ export function useInitialUrlState() {
       if (initial.pose) useStarmap.getState().restorePose(initial.pose)
     }
 
-    if (initial.culture && initial.culture !== DEFAULT_CULTURE) {
+    if (initial.culture && initial.culture !== store.skyCulture) {
       void store.setSkyCulture(initial.culture).then(finish)
     } else {
       finish()
@@ -81,7 +99,7 @@ export function useInitialUrlState() {
 }
 
 /** Writes the view back into the hash once it settles. */
-export function UrlSync() {
+export function UrlSync({ defaults = MAIN_PAGE }: { defaults?: PageDefaults }) {
   useInitialUrlState()
 
   const state = useStarmap()
@@ -93,14 +111,16 @@ export function UrlSync() {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
       const next: UrlState = {
-        ...(state.skyCulture !== DEFAULT_CULTURE ? { culture: state.skyCulture } : {}),
+        ...(state.skyCulture !== defaults.culture ? { culture: state.skyCulture } : {}),
         ...(state.activeConstellation ? { figure: state.activeConstellation } : {}),
         ...(state.selection ? { star: state.selection.index } : {}),
         ...(state.cameraPose ? { pose: state.cameraPose } : {}),
         ...(state.frame !== 'equatorial' ? { frame: state.frame } : {}),
         ...(state.unit !== 'ly' ? { unit: state.unit } : {}),
         ...(state.dissolve !== 1 ? { dissolve: state.dissolve } : {}),
-        ...(state.years !== 0 ? { years: state.years } : {}),
+        // A fixed moment implies its own epoch, so only one of the two is written.
+        ...(state.skyTime !== null ? { skyTime: state.skyTime } : state.years !== 0 ? { years: state.years } : {}),
+        ...(state.ayanamsa !== 'lahiri' ? { ayanamsa: state.ayanamsa } : {}),
         ...(state.observerSet ? { location: { latDeg: state.observerLatDeg, lonDeg: state.observerLonDeg } } : {}),
         ...(state.hrBrush ? { brush: state.hrBrush } : {}),
       }
@@ -113,6 +133,9 @@ export function UrlSync() {
       if (state.showGalaxy) layers.galaxy = true
       if (state.isolate) layers.isolate = true
       if (state.showFaintField) layers.faint = true
+      if (state.showZodiac !== defaults.zodiac) layers.zodiac = state.showZodiac
+      if (state.showGrahas !== defaults.grahas) layers.grahas = state.showGrahas
+      if (state.showTropical) layers.tropical = true
       if (Object.keys(layers).length > 0) next.layers = layers
 
       const encoded = encodeUrlState(next)
@@ -123,7 +146,7 @@ export function UrlSync() {
     }, WRITE_DELAY_MS)
 
     return () => window.clearTimeout(timer.current)
-  }, [state])
+  }, [state, defaults])
 
   return null
 }

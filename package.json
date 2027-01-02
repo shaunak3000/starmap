@@ -17,12 +17,14 @@
     "shoot": "tsx scripts/shoot.ts",
     "check:links": "tsx scripts/check-links.ts",
     "make:links": "tsx scripts/make-links.ts",
-    "check:panels": "tsx scripts/check-panels.ts"
+    "check:panels": "tsx scripts/check-panels.ts",
+    "check:jyotish": "tsx scripts/check-jyotish.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.7.0",
     "@react-three/postprocessing": "^3.0.4",
+    "astronomy-engine": "^2.1.19",
     "postprocessing": "^6.39.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

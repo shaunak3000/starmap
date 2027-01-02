@@ -14,74 +14,93 @@ import { formatDistance } from './format.ts'
 
 /**
  * Drawer contents for everything about *how* you are looking: where from
- * (View), when (Time) and how the stars are drawn (Display).
+ * (View), when (Time) and how the stars are drawn (Display). The View
+ * drawer's sections are separate so the Jyotish page can take the ones it
+ * needs.
  */
 export function ViewControls() {
+  return (
+    <>
+      <ViewpointSection />
+      <LocationControls />
+      <ScaleSection />
+      <ShareSection />
+    </>
+  )
+}
+
+export function ViewpointSection() {
   const state = useStarmap()
 
   return (
-    <>
-        <Section title="Viewpoint">
-          <Segmented<CameraMode>
-            value={state.cameraMode}
-            onChange={(value) => state.set('cameraMode', value)}
-            options={[
-              { value: 'earth', label: 'Earth', title: 'Stand on the Sun and look out' },
-              { value: 'orbit', label: 'Orbit', title: 'Orbit a focus point' },
-              { value: 'fly', label: 'Fly', title: 'Free flight (WASD, Q/E, Shift)' },
-            ]}
-          />
-          <div className="button-row">
-            <button type="button" className="button ghost" onClick={() => state.orientView('top')}>
-              Top
-            </button>
-            <button type="button" className="button ghost" onClick={() => state.orientView('edge')}>
-              Edge-on
-            </button>
-            <button
-              type="button"
-              className="button ghost"
-              title="Roll the view upright again, keeping where it looks"
-              disabled={state.cameraMode === 'earth'}
-              onClick={() => state.set('levelRequest', state.levelRequest + 1)}
-            >
-              Level
-            </button>
-            <button type="button" className="button ghost" onClick={() => state.resetView()}>
-              Reset
-            </button>
-          </div>
-          <p className="hint">
-            {state.cameraMode === 'earth'
-              ? 'Drag or two-finger swipe to look around; the horizon stays level. Pinch or mouse wheel zooms.'
-              : state.cameraMode === 'fly'
-                ? 'WASD to move, Q/E up and down, Shift boosts. Right-drag pans.'
-                : 'Drag or two-finger swipe to tumble freely, right-drag pans; pinch or mouse wheel zooms toward the cursor.'}
-          </p>
-        </Section>
+    <Section title="Viewpoint">
+      <Segmented<CameraMode>
+        value={state.cameraMode}
+        onChange={(value) => state.set('cameraMode', value)}
+        options={[
+          { value: 'earth', label: 'Earth', title: 'Stand on the Sun and look out' },
+          { value: 'orbit', label: 'Orbit', title: 'Orbit a focus point' },
+          { value: 'fly', label: 'Fly', title: 'Free flight (WASD, Q/E, Shift)' },
+        ]}
+      />
+      <div className="button-row">
+        <button type="button" className="button ghost" onClick={() => state.orientView('top')}>
+          Top
+        </button>
+        <button type="button" className="button ghost" onClick={() => state.orientView('edge')}>
+          Edge-on
+        </button>
+        <button
+          type="button"
+          className="button ghost"
+          title="Roll the view upright again, keeping where it looks"
+          disabled={state.cameraMode === 'earth'}
+          onClick={() => state.set('levelRequest', state.levelRequest + 1)}
+        >
+          Level
+        </button>
+        <button type="button" className="button ghost" onClick={() => state.resetView()}>
+          Reset
+        </button>
+      </div>
+      <p className="hint">
+        {state.cameraMode === 'earth'
+          ? 'Drag or two-finger swipe to look around; the horizon stays level. Pinch or mouse wheel zooms.'
+          : state.cameraMode === 'fly'
+            ? 'WASD to move, Q/E up and down, Shift boosts. Right-drag pans.'
+            : 'Drag or two-finger swipe to tumble freely, right-drag pans; pinch or mouse wheel zooms toward the cursor.'}
+      </p>
+    </Section>
+  )
+}
 
-        <LocationControls />
+function ScaleSection() {
+  const state = useStarmap()
 
-        <Section title="Scale">
-          <button type="button" className="button" onClick={() => state.startTour()}>
-            Take the tour
-          </button>
-          <button type="button" className="button ghost" onClick={() => state.viewGalaxy()}>
-            View the whole Galaxy
-          </button>
-          <p className="hint">
-            Real stars reach 1 kpc; the disk and arms beyond that are a model.
-          </p>
-        </Section>
+  return (
+    <Section title="Scale">
+      <button type="button" className="button" onClick={() => state.startTour()}>
+        Take the tour
+      </button>
+      <button type="button" className="button ghost" onClick={() => state.viewGalaxy()}>
+        View the whole Galaxy
+      </button>
+      <p className="hint">
+        Real stars reach 1 kpc; the disk and arms beyond that are a model.
+      </p>
+    </Section>
+  )
+}
 
-        <Section title="Share">
-          <ShareButton />
-          <p className="hint">
-            The address bar tracks whatever you are looking at, so any view can
-            be sent as a link.
-          </p>
-        </Section>
-    </>
+export function ShareSection() {
+  return (
+    <Section title="Share">
+      <ShareButton />
+      <p className="hint">
+        The address bar tracks whatever you are looking at, so any view can
+        be sent as a link.
+      </p>
+    </Section>
   )
 }
 
@@ -231,7 +250,7 @@ function formatCoordinate(value: number, positive: string, negative: string): st
  * is 40°N at a longitude guessed from the time zone. Location is asked of the
  * browser only on a click, and never leaves the page except in a share link.
  */
-function LocationControls() {
+export function LocationControls() {
   const lat = useStarmap((state) => state.observerLatDeg)
   const lon = useStarmap((state) => state.observerLonDeg)
   const isSet = useStarmap((state) => state.observerSet)
