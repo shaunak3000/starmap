@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { formatOffset, fromInputValue, offsetMinutes, toInputValue, wallTimeAt, zonedToUtc } from './zoned-time.ts'
+import {
+  BOMBAY_TIME_MINUTES,
+  clockFor,
+  formatOffset,
+  formatWall,
+  fromInputValue,
+  offsetMinutes,
+  toInputValue,
+  wallTimeAt,
+  zonedToUtc,
+} from './zoned-time.ts'
 
 describe('zoned time', () => {
   it('reads an Indian birth time as IST', () => {
@@ -40,5 +50,31 @@ describe('zoned time', () => {
     expect(fromInputValue('0292-03-21T07:05')).toEqual(wall)
     expect(fromInputValue('not a date')).toBeNull()
     expect(formatOffset(-240)).toBe('UTC−4')
+  })
+})
+
+describe('record clocks', () => {
+  const wall = { year: 1950, month: 3, day: 4, hour: 6, minute: 30 }
+
+  it('reads a time on Bombay Time, 39 minutes behind IST', () => {
+    const ist = clockFor('zone', 'Asia/Kolkata', 73.86).toUtc(wall)
+    const bombay = clockFor('bombay', 'Asia/Kolkata', 73.86).toUtc(wall)
+    expect((bombay - ist) / 60_000).toBe(330 - BOMBAY_TIME_MINUTES)
+    expect(formatOffset(BOMBAY_TIME_MINUTES)).toBe('UTC+4:51')
+  })
+
+  it('reads local mean time from the longitude', () => {
+    const lmt = clockFor('lmt', 'Asia/Kolkata', 73.86)
+    expect(lmt.offsetAt(0)).toBe(295)
+    expect(lmt.toWall(lmt.toUtc(wall))).toMatchObject(wall)
+  })
+
+  it('names the clock in words', () => {
+    expect(clockFor('zone', 'Asia/Kolkata', 0).name(Date.UTC(1990, 0, 1))).toBe('India Standard Time')
+    expect(clockFor({ minutes: 300 }, 'UTC', 0).name(0)).toBe('Offset from the record')
+  })
+
+  it('formats a wall time without a zone shifting it', () => {
+    expect(formatWall(wall, false)).toBe('4 Mar 1950, 06:30')
   })
 })

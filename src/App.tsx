@@ -13,24 +13,31 @@ import { Tour } from './ui/Tour.tsx'
 import { type PageDefaults, UrlSync } from './ui/UrlSync.tsx'
 import { type DrawerDef, Rail } from './ui/Rail.tsx'
 
-function LoadState() {
+function LoadState({ loadingText }: { loadingText: string }) {
   const loading = useStarmap((state) => state.loading)
   const error = useStarmap((state) => state.error)
 
   if (error) {
     return (
-      <div className="overlay">
-        <p className="overlay-title">Could not load the catalogue</p>
-        <p className="overlay-detail">{error}</p>
-        <p className="overlay-detail">Run `npm run data` to generate it.</p>
+      <div className="overlay" role="alert">
+        <p className="overlay-title">The star data didn’t load</p>
+        <p className="overlay-detail">Check your connection, then reload the page.</p>
+        <button type="button" className="button overlay-action" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+        {import.meta.env.DEV && (
+          <p className="overlay-detail">
+            {error}. If the catalogue was never built, run `npm run data`.
+          </p>
+        )}
       </div>
     )
   }
 
   if (loading) {
     return (
-      <div className="overlay">
-        <p className="overlay-title">Loading the neighbourhood…</p>
+      <div className="overlay" role="status">
+        <p className="overlay-title">{loadingText}</p>
       </div>
     )
   }
@@ -47,12 +54,22 @@ export default function App({
   drawers,
   defaults,
   tour = false,
+  pageClass,
+  loadingText = 'Loading the neighbourhood…',
+  topBar = <SearchBox />,
+  hud = <Hud />,
   children,
 }: {
   drawers: DrawerDef[]
   defaults?: PageDefaults
   /** The guided tour belongs to the main page. */
   tour?: boolean
+  /** Scopes a page's own styles. */
+  pageClass?: string
+  loadingText?: string
+  /** What sits in the top bar: star search on the map, birth details on the Jyotish page. */
+  topBar?: ReactNode
+  hud?: ReactNode
   children?: ReactNode
 }) {
   const init = useStarmap((state) => state.init)
@@ -77,6 +94,7 @@ export default function App({
     <div
       className={[
         'app-root',
+        pageClass ?? '',
         touring ? 'tour-playing' : '',
         // Floating chrome on the left steps aside for an open drawer.
         drawerOpen ? 'drawer-open' : '',
@@ -101,19 +119,19 @@ export default function App({
         <Scene />
       </Canvas>
 
-      <LoadState />
+      <LoadState loadingText={loadingText} />
 
       {ready && (
         <>
           <Rail drawers={drawers} />
 
           <div className="top-bar">
-            <SearchBox />
+            {topBar}
           </div>
           <StarCard />
           <ImagePanel />
           {showHr && <HrDiagram />}
-          <Hud />
+          {hud}
           <LabelLayer />
           {tour && <Tour />}
           {children}

@@ -1,6 +1,7 @@
 import { MAX_YEARS } from './proper-motion.ts'
 import { yawPitchToQuaternion } from './orientation.ts'
 import type { AyanamsaSystem } from './jyotish.ts'
+import type { RecordClock } from './zoned-time.ts'
 import type { CameraPose } from '../state/store.ts'
 
 /**
@@ -32,6 +33,8 @@ export interface UrlState {
   chart?: { title?: string }
   /** A fixed moment for the sky, in ms; absent means "now". */
   skyTime?: number
+  /** The clock a typed time was recorded in, when it is not the place's zone. */
+  recordClock?: Exclude<RecordClock, 'zone'>
   brush?: { ciMin: number; ciMax: number; magMin: number; magMax: number }
   layers?: {
     constellations?: boolean
@@ -131,6 +134,10 @@ export function encodeUrlState(state: UrlState): string {
     if (state.location.timeZone) params.set('tz', state.location.timeZone)
   }
   if (state.ayanamsa) params.set('aya', state.ayanamsa)
+  if (state.recordClock) {
+    const clock = state.recordClock
+    params.set('clk', typeof clock === 'object' ? `${clock.minutes >= 0 ? '+' : '-'}${Math.abs(clock.minutes)}` : clock)
+  }
   if (state.chart) {
     params.set('chart', '1')
     if (state.chart.title) params.set('title', state.chart.title)
@@ -218,6 +225,10 @@ export function decodeUrlState(hash: string): UrlState {
 
   const ayanamsa = params.get('aya')
   if (ayanamsa === 'lahiri' || ayanamsa === 'chitra') state.ayanamsa = ayanamsa
+
+  const clk = params.get('clk')
+  if (clk === 'bombay' || clk === 'lmt') state.recordClock = clk
+  else if (clk && /^[+-]\d{1,3}$/.test(clk) && Math.abs(Number(clk)) <= 14 * 60) state.recordClock = { minutes: Number(clk) }
 
   if (params.get('chart') === '1') {
     const title = params.get('title')?.slice(0, 80)

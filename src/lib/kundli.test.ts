@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NORTH_HOUSES, SOUTH_CELLS, bodyLabel, chartBodies, houseOf } from './kundli.ts'
+import { NORTH_HOUSES, SOUTH_CELLS, bodyLabel, chartBodies, houseOf, wrapTitle } from './kundli.ts'
 
 const area = (polygon: [number, number][]) =>
   Math.abs(polygon.reduce((s, [x, y], i) => {
@@ -51,6 +51,14 @@ describe('kundli', () => {
     expect(new Set(keys).size).toBe(12)
     expect(SOUTH_CELLS.every(([c, r]) => c === 0 || c === 3 || r === 0 || r === 3)).toBe(true)
     expect(SOUTH_CELLS[11]).toEqual([0, 0])
+  })
+
+  it('wraps a long title into two lines with an ellipsis', () => {
+    expect(wrapTitle('Birth chart', 22, 2)).toEqual(['Birth chart'])
+    const lines = wrapTitle('Shri Ramchandra Dattatreya Kulkarni, birth chart as recorded by the family priest', 22, 2)
+    expect(lines).toHaveLength(2)
+    expect(lines.every((line) => line.length <= 22)).toBe(true)
+    expect(lines[1].endsWith('…')).toBe(true)
   })
 
   it('labels bodies the way charts do', () => {

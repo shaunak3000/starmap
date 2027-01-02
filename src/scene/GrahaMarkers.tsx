@@ -1,5 +1,5 @@
-import { Html } from '@react-three/drei'
 import { useStarmap } from '../state/store.ts'
+import { FacingHtml } from './FacingHtml.tsx'
 
 /**
  * The grahas as markers on the sky shell, where the planetarium view sees
@@ -16,20 +16,22 @@ export function GrahaMarkers() {
   return (
     <group scale={radius}>
       {positions.map((p) => (
-        <Html key={p.id} position={p.direction} center zIndexRange={[16, 0]} style={{ pointerEvents: 'none' }}>
+        <FacingHtml key={p.id} position={p.direction} zIndex={16}>
           <div className="graha-marker">
             <span className="graha-dot" style={{ background: p.colour }} />
             {p.name}
+            <span lang="sa" className="graha-marker-native">{p.native}</span>
           </div>
-        </Html>
+        </FacingHtml>
       ))}
       {lagna && (
-        <Html position={lagna.direction} center zIndexRange={[16, 0]} style={{ pointerEvents: 'none' }}>
+        <FacingHtml position={lagna.direction} zIndex={16}>
           <div className="graha-marker graha-marker-lagna">
             <span className="graha-dot graha-dot-lagna" />
             Lagna
+            <span lang="sa" className="graha-marker-native">लग्न</span>
           </div>
-        </Html>
+        </FacingHtml>
       )}
     </group>
   )

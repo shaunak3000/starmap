@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from 'react'
-import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import {
   AYANAMSA_SYSTEMS,
@@ -14,6 +13,7 @@ import {
   wrapDegrees,
 } from '../lib/jyotish.ts'
 import { useStarmap } from '../state/store.ts'
+import { FacingHtml } from './FacingHtml.tsx'
 
 /**
  * The Jyotish sidereal zodiac drawn on the sky: the ecliptic, a band either
@@ -138,30 +138,30 @@ export function SiderealZodiac() {
           <lineSegments geometry={tropical.arc} frustumCulled={false}>
             <lineBasicMaterial color="#7cc6ff" transparent opacity={0.9} depthWrite={false} depthTest={false} />
           </lineSegments>
-          <Html position={tropical.label} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+          <FacingHtml position={tropical.label} zIndex={15}>
             <div className="zodiac-tag zodiac-equinox">
               March equinox
               <span>tropical 0°</span>
             </div>
-          </Html>
+          </FacingHtml>
         </>
       )}
 
       {labels.rashis.map((rashi) => (
-        <Html key={rashi.name} position={rashi.position} center zIndexRange={[14, 0]} style={{ pointerEvents: 'none' }}>
+        <FacingHtml key={rashi.name} position={rashi.position} zIndex={14}>
           <div className="zodiac-tag zodiac-rashi" title={rashi.western}>
             {rashi.name}
             <span>{rashi.native}</span>
           </div>
-        </Html>
+        </FacingHtml>
       ))}
       {labels.nakshatras.map((nakshatra) => (
-        <Html key={nakshatra.name} position={nakshatra.position} center zIndexRange={[14, 0]} style={{ pointerEvents: 'none' }}>
+        <FacingHtml key={nakshatra.name} position={nakshatra.position} zIndex={14}>
           <div className="zodiac-tag zodiac-nakshatra">
             {nakshatra.name}
             <span>{nakshatra.native}</span>
           </div>
-        </Html>
+        </FacingHtml>
       ))}
     </group>
   )

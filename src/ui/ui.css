@@ -4,7 +4,7 @@
   --panel-radius: 10px;
   --control-bg: rgba(255, 255, 255, 0.05);
   --control-bg-hover: rgba(255, 255, 255, 0.1);
-  --control-active: rgba(124, 198, 255, 0.18);
+  --control-active: rgba(var(--accent-rgb), 0.18);
 }
 
 .panel {
@@ -73,8 +73,8 @@
 
 .rail-button[aria-pressed='true'] {
   color: var(--accent);
-  background: rgba(124, 198, 255, 0.1);
-  border-color: rgba(124, 198, 255, 0.3);
+  background: rgba(var(--accent-rgb), 0.1);
+  border-color: rgba(var(--accent-rgb), 0.3);
 }
 
 .drawer {
@@ -261,7 +261,7 @@
 }
 
 .toggle-row input:checked {
-  background: rgba(124, 198, 255, 0.55);
+  background: rgba(var(--accent-rgb), 0.55);
 }
 
 .toggle-row input:checked::after {
@@ -334,7 +334,7 @@
 }
 
 .constellation-search:focus {
-  border-color: rgba(124, 198, 255, 0.4);
+  border-color: rgba(var(--accent-rgb), 0.4);
 }
 
 .constellation-list {
@@ -385,8 +385,8 @@
 .button {
   appearance: none;
   width: 100%;
-  border: 1px solid rgba(124, 198, 255, 0.28);
-  background: rgba(124, 198, 255, 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  background: rgba(var(--accent-rgb), 0.12);
   color: #dcefff;
   font: inherit;
   font-size: 0.75rem;
@@ -397,7 +397,7 @@
 }
 
 .button:hover {
-  background: rgba(124, 198, 255, 0.22);
+  background: rgba(var(--accent-rgb), 0.22);
 }
 
 .button-row {
@@ -437,7 +437,7 @@
 }
 
 .culture-select:focus {
-  border-color: rgba(124, 198, 255, 0.4);
+  border-color: rgba(var(--accent-rgb), 0.4);
 }
 
 .culture-note {
@@ -469,7 +469,7 @@
   margin-left: 0.25rem;
   padding: 0 0.2rem;
   border-radius: 3px;
-  background: rgba(124, 198, 255, 0.16);
+  background: rgba(var(--accent-rgb), 0.16);
   color: var(--accent);
 }
 
@@ -509,7 +509,7 @@
 }
 
 .search-input:focus {
-  border-color: rgba(124, 198, 255, 0.45);
+  border-color: rgba(var(--accent-rgb), 0.45);
 }
 
 /* Hangs below the input rather than sitting in flow: in the top bar's flex row
@@ -667,9 +667,9 @@
 .selection-ring {
   width: 1.5rem;
   height: 1.5rem;
-  border: 1px solid rgba(124, 198, 255, 0.9);
+  border: 1px solid rgba(var(--accent-rgb), 0.9);
   border-radius: 50%;
-  box-shadow: 0 0 12px rgba(124, 198, 255, 0.5);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.5);
 }
 
 /* ------------------------------------------------------------------- galaxy */
@@ -712,10 +712,11 @@
   flex-direction: column;
   align-items: center;
   font-size: 0.62rem;
-  letter-spacing: 0.06em;
-  color: rgba(232, 163, 61, 0.85);
+  letter-spacing: 0.02em;
+  color: rgba(240, 180, 96, 0.95);
   white-space: nowrap;
-  text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
+  /* A tight dark halo first, so a label stays readable over a bright star. */
+  text-shadow: 0 0 2px rgba(0, 0, 0, 1), 0 0 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.9);
   user-select: none;
 }
 
@@ -737,14 +738,19 @@
 }
 
 .zodiac-nakshatra {
-  color: rgba(232, 163, 61, 0.68);
+  color: rgba(240, 190, 120, 0.9);
 }
 
-.zodiac-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  margin: 0.1rem 0 0.3rem;
+.jyotish-page .zodiac-tag {
+  font-size: 0.74rem;
+}
+
+.jyotish-page .zodiac-tag span {
+  font-size: 0.72rem;
+}
+
+.jyotish-page .zodiac-rashi {
+  font-size: 0.84rem;
 }
 
 /* ------------------------------------------------------------------ grahas */
@@ -779,7 +785,7 @@
   gap: 0.5rem;
 }
 
-.graha-moment {
+.graha-line {
   appearance: none;
   display: flex;
   justify-content: space-between;
@@ -797,11 +803,11 @@
   text-align: left;
 }
 
-.graha-moment:hover {
+.graha-line:hover {
   border-color: rgba(232, 163, 61, 0.55);
 }
 
-.graha-moment-change {
+.graha-line-change {
   color: rgba(232, 163, 61, 0.9);
   font-size: 0.64rem;
 }
@@ -891,6 +897,410 @@
   text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
   user-select: none;
   transform: translateX(calc(50% - 0.25rem));
+}
+
+/* ------------------------------------------------------------ jyotish page */
+
+/*
+ * The Jyotish page is read closely, by someone who knows the subject and
+ * wants the names legible, Devanagari as much as Latin. Its chrome is set
+ * larger than the star map's, and in the saffron of its own content.
+ */
+.jyotish-page {
+  --accent: #eaa54a;
+  --accent-rgb: 234, 165, 74;
+  --control-active: rgba(234, 165, 74, 0.2);
+}
+
+.jyotish-page .rail-button {
+  font-size: 0.7rem;
+}
+
+.jyotish-page .drawer {
+  width: 20rem;
+}
+
+.jyotish-page .drawer-wide {
+  width: min(60rem, calc(100vw - 6rem));
+}
+
+.jyotish-page .drawer-title,
+.jyotish-page .section-title {
+  font-size: 0.72rem;
+}
+
+.jyotish-page .hint {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.jyotish-page .toggle-row,
+.jyotish-page .button {
+  font-size: 0.85rem;
+}
+
+.jyotish-page .place-current-name {
+  font-size: 0.9rem;
+}
+
+.jyotish-page .place-current-detail,
+.jyotish-page .place-detail {
+  font-size: 0.78rem;
+}
+
+.jyotish-page .place-input,
+.jyotish-page .place-name {
+  font-size: 0.9rem;
+}
+
+.jyotish-page.drawer-open .hud {
+  left: 25.5rem;
+}
+
+.jyotish-page .star-card {
+  left: auto;
+  right: 1rem;
+}
+
+.jyotish-page.drawer-open .star-card {
+  left: auto;
+}
+
+/* The top bar: place and moment, each a way into its drawer. */
+.jyotish-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  width: 100%;
+}
+
+.jyotish-bar-item {
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jyotish-bar-item:hover,
+.jyotish-bar-item:focus-visible {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  outline: none;
+}
+
+.jyotish-bar-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-dim);
+}
+
+.jyotish-bar-value {
+  font-size: 0.88rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.jyotish-bar-item.is-guess .jyotish-bar-value {
+  color: var(--accent);
+}
+
+.jyotish-bar-chart {
+  flex: none;
+  align-self: center;
+  width: auto;
+  padding: 0.45rem 0.9rem;
+}
+
+.jyotish-page .top-bar {
+  width: min(40rem, calc(100vw - 12rem));
+}
+
+.jyotish-page.drawer-open .top-bar {
+  left: calc(50% + 12.5rem);
+  width: min(38rem, calc(100vw - 28rem));
+}
+
+/* A sheet this wide covers the sky and repeats what the bar says. */
+.app-root:has(.drawer-wide) .top-bar {
+  display: none;
+}
+
+.jyotish-page .jyotish-hud {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.jyotish-intro {
+  position: fixed;
+  bottom: 2.8rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 102;
+  width: min(34rem, calc(100vw - 8rem));
+  padding: 0.85rem 2.4rem 0.85rem 1rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.jyotish-intro p {
+  margin: 0 0 0.4rem;
+}
+
+.jyotish-intro ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  display: flex;
+  gap: 1.6rem;
+}
+
+.jyotish-intro .image-close {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.6rem;
+}
+
+.drawer-open .jyotish-intro,
+.tour-playing .jyotish-intro {
+  display: none;
+}
+
+.text-button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* The grahas panel, set for reading. */
+.jyotish-page .graha-panel {
+  width: 30rem;
+  top: 5.2rem;
+}
+
+.jyotish-page.drawer-open .graha-panel {
+  /* Flush against the drawer, so no sky shows through a thin gap. */
+  left: calc(4.75rem + 20rem + 0.25rem);
+}
+
+.graha-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.graha-title [lang='sa'] {
+  margin-left: 0.3rem;
+  font-weight: 400;
+  color: var(--fg-dim);
+}
+
+.graha-pill {
+  position: fixed;
+  top: 5.2rem;
+  left: 4.75rem;
+  z-index: 100;
+  appearance: none;
+  padding: 0.45rem 0.8rem;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.drawer-open .graha-pill {
+  left: calc(4.75rem + 20rem + 0.25rem);
+}
+
+.graha-warning {
+  margin: 0;
+  color: #f3c98a;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.jyotish-page .graha-line {
+  font-size: 0.82rem;
+}
+
+.jyotish-page .graha-line-change {
+  font-size: 0.76rem;
+}
+
+.jyotish-page .graha-make-chart {
+  font-size: 0.78rem;
+  padding: 0.25rem 0.6rem;
+}
+
+.jyotish-page .graha-table {
+  font-size: 0.9rem;
+}
+
+.graha-table th {
+  font-weight: 400;
+  text-align: left;
+  padding: 0;
+}
+
+.graha-table td {
+  vertical-align: baseline;
+}
+
+.jyotish-page .graha-native {
+  font-size: inherit;
+  color: #c9bfae;
+}
+
+.graha-face {
+  appearance: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.05rem;
+  padding: 0.2rem 0.25rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.graha-face:hover,
+.graha-face:focus-visible {
+  background: rgba(255, 255, 255, 0.07);
+  outline: none;
+}
+
+.graha-face:focus-visible {
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.7);
+}
+
+.graha-face .graha-dot {
+  align-self: center;
+}
+
+.graha-marker-native {
+  margin-left: 0.3rem;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.jyotish-page .graha-marker {
+  font-size: 0.82rem;
+}
+
+/* The shared date and time control. */
+.moment-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.jyotish-page .moment-input {
+  font-size: 0.95rem;
+  padding: 0.45rem 0.55rem;
+}
+
+.moment-clock-line {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--fg);
+}
+
+.moment-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #f3c98a;
+}
+
+.moment-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.3rem;
+}
+
+.moment-steps .button {
+  padding-left: 0.2rem;
+  padding-right: 0.2rem;
+}
+
+.moment-record {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--fg-dim);
+}
+
+.moment-record select,
+.moment-offset {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.3rem;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.4rem;
+  color-scheme: dark;
+}
+
+.moment-offset[aria-invalid='true'] {
+  border-color: #f08a6a;
+}
+
+.moment-error {
+  color: #f4a58c;
+}
+
+.share-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--fg-dim);
+}
+
+.share-fallback input {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  border-radius: 0.3rem;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.35rem 0.4rem;
+}
+
+.overlay-action {
+  pointer-events: auto;
+  width: auto;
+  padding: 0.5rem 1.2rem;
+}
+
+/* Birth details above the chart, side by side when the sheet is wide. */
+.chart-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
 }
 
 /* ------------------------------------------------------------ chart sheet */
@@ -1023,8 +1433,8 @@
   background: #fffaf0;
   color: #6b4614;
   font: inherit;
-  font-size: 0.68rem;
-  padding: 0.12rem 0.45rem;
+  font-size: 0.78rem;
+  padding: 0.15rem 0.5rem;
   cursor: pointer;
 }
 
@@ -1057,7 +1467,7 @@
 }
 
 .chart-table thead th {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #7a6246;
   border-bottom-color: #b89a6a;
@@ -1124,6 +1534,10 @@
   .chart-paper {
     background: #fff;
     padding: 0;
+  }
+
+  .chart-paper .chart-bg {
+    fill: #fff;
   }
 
   .chart-pair,
@@ -1455,7 +1869,7 @@
 }
 
 .tour-dot.is-done {
-  background: rgba(124, 198, 255, 0.4);
+  background: rgba(var(--accent-rgb), 0.4);
 }
 
 .tour-dot.is-current {
@@ -1560,7 +1974,7 @@
 
 .place-input:focus {
   outline: none;
-  border-color: rgba(124, 198, 255, 0.55);
+  border-color: rgba(var(--accent-rgb), 0.55);
 }
 
 .place-results {
@@ -1588,7 +2002,7 @@
 }
 
 .place-results li[aria-selected='true'] {
-  background: rgba(124, 198, 255, 0.14);
+  background: rgba(var(--accent-rgb), 0.14);
 }
 
 .place-name {
@@ -1652,6 +2066,7 @@
 }
 
 .hint {
+  text-wrap: pretty;
   font-size: 0.66rem;
   color: var(--fg-dim);
   line-height: 1.45;

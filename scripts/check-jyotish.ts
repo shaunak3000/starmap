@@ -80,6 +80,48 @@ async function main() {
   const birth = (await page.evaluate(`new Date(window.__starmap.getState().skyTime).toISOString()`)) as string
   check('a birth time there is read as IST', birth === '1990-05-17T03:42:00.000Z', birth)
 
+  // A typed birth time stays the local time when the place moves to another zone.
+  await page.evaluate(`window.__starmap.getState().set('openDrawer', 'view')`)
+  await page.getByRole('combobox', { name: 'Search a town or city' }).fill('New York')
+  await page.waitForSelector('.place-results [role=option]', { timeout: 15000 })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  const moved = (await page.evaluate(`new Date(window.__starmap.getState().skyTime).toISOString()`)) as string
+  check('changing the place keeps 09:12 as the local time', moved === '1990-05-17T13:12:00.000Z', moved)
+  await page.getByRole('combobox', { name: 'Search a town or city' }).fill('Pune')
+  await page.waitForSelector('.place-results [role=option]', { timeout: 15000 })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+
+  // The top bar carries the place and the moment, each a way into its drawer.
+  await page.evaluate(`window.__starmap.getState().set('openDrawer', null)`)
+  await page.waitForTimeout(300)
+  const bar = (await page.locator('.jyotish-bar').textContent()) ?? ''
+  check('the top bar shows the place and the moment', bar.includes('Pune') && bar.includes('1990'), bar.slice(0, 80))
+  await page.locator('.jyotish-bar-item').first().click()
+  check('its place opens the Place drawer', (await page.evaluate(`window.__starmap.getState().openDrawer`)) === 'view')
+
+  // Star search stays on Earth, so the zodiac stays true.
+  await page.evaluate(`window.__starmap.getState().set('openDrawer', 'layers')`)
+  await page.locator('.drawer .search-input').fill('Spica')
+  await page.waitForTimeout(400)
+  await page.locator('.drawer .search-input').press('Enter')
+  await page.waitForTimeout(2500)
+  const afterSearch = (await page.evaluate(`(() => {
+    const s = window.__starmap.getState()
+    return { mode: s.cameraMode, fromSun: s.__camera.position.length() }
+  })()`)) as { mode: string; fromSun: number }
+  check('searching a star keeps the view on Earth', afterSearch.mode === 'earth' && afterSearch.fromSun < 1e-6, afterSearch.mode)
+
+  // Labels on the far side of the sky are hidden, not drawn among the near
+  // ones. Seen from the centre, about half the zodiac is behind the camera.
+  const labels = (await page.evaluate(`(() => {
+    const tags = [...document.querySelectorAll('.zodiac-tag')]
+    const hidden = tags.filter((t) => getComputedStyle(t.parentElement).visibility === 'hidden').length
+    return { hidden, total: tags.length }
+  })()`)) as { hidden: number; total: number }
+  check('labels facing away from the view are hidden', labels.hidden >= labels.total / 4 && labels.hidden <= (labels.total * 3) / 4, `${labels.hidden} of ${labels.total} hidden`)
+
   // The chart sheet: both charts, the Lagna and nine grahas in the table, a sky picture.
   await page.evaluate(`window.__starmap.getState().set('openDrawer', 'chart')`)
   await page.waitForSelector('.chart-paper svg')
@@ -109,6 +151,22 @@ async function main() {
   await page.emulateMedia({ media: 'screen' })
   await page.waitForTimeout(600)
   check('the share link reopens the chart with its title', /chart=1&title=Check(\+|%20)chart/.test((await page.evaluate('window.location.hash')) as string))
+
+  // A stellium stays inside both charts: every label within its drawing.
+  await page.evaluate(`window.__starmap.getState().setSkyTime(Date.UTC(1962, 1, 5, 3, 30))`)
+  await page.waitForTimeout(800)
+  const spill = (await page.evaluate(`(() => {
+    let outside = 0
+    for (const svg of [...document.querySelectorAll('.chart-paper svg')].slice(0, 2)) {
+      const box = svg.getBoundingClientRect()
+      for (const text of svg.querySelectorAll('text')) {
+        const r = text.getBoundingClientRect()
+        if (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1) outside++
+      }
+    }
+    return outside
+  })()`)) as number
+  check('the 1962 stellium fits inside both charts', spill === 0, `${spill} labels outside`)
 
   // The precession explainer's button lands on the coincidence.
   await page.evaluate(`window.__starmap.getState().set('openDrawer', 'jyotish')`)

@@ -108,12 +108,16 @@ export const NORTH_HOUSES: NorthHouse[] = (
     [12, [TR, Q2, T]],
   ] as [number, Point[]][]
 ).map(([house, polygon]) => {
-  const centre = centroid(polygon)
+  const middle = centroid(polygon)
   // The big houses meet at the centre; each small triangle's inner corner is
   // where the diamond crosses a diagonal. Heading for the centre from a
   // triangle would cross into its neighbour.
   const inner = polygon.reduce((best, p) => (Math.hypot(p[0] - 0.5, p[1] - 0.5) < Math.hypot(best[0] - 0.5, best[1] - 0.5) ? p : best))
-  return { house, polygon, centre, rashiAt: toward(centre, inner, 0.6) }
+  // A triangle's centroid sits close to the chart's outer edge; write its
+  // grahas a little deeper in, and its number deeper still, in the corner.
+  const big = polygon.length === 4
+  const centre = big ? middle : toward(middle, inner, 0.15)
+  return { house, polygon, centre, rashiAt: toward(middle, inner, big ? 0.6 : 0.68) }
 })
 
 /** South Indian chart: rashis are fixed round a 4×4 grid, Meena top-left, Mesha next, clockwise. */
@@ -131,3 +135,25 @@ export const SOUTH_CELLS: Point[] = [
   [0, 1], // Kumbha
   [0, 0], // Meena
 ]
+
+/** Wraps a title into at most `lines` lines of `width` characters, with an ellipsis past that. */
+export function wrapTitle(text: string, width: number, lines: number): string[] {
+  const out: string[] = []
+  let current = ''
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = current ? `${current} ${word}` : word
+    if (next.length <= width) {
+      current = next
+      continue
+    }
+    if (current) out.push(current)
+    current = word.length > width ? `${word.slice(0, width - 1)}…` : word
+  }
+  if (current) out.push(current)
+  if (out.length > lines) {
+    const kept = out.slice(0, lines)
+    kept[lines - 1] = `${kept[lines - 1].slice(0, width - 1).replace(/\s+\S*$/, '')}…`
+    return kept
+  }
+  return out
+}

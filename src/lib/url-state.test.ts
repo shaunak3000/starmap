@@ -124,6 +124,13 @@ describe('jyotish', () => {
     expect(roundTrip({ chart: {} })).toEqual({ chart: {} })
   })
 
+  it('round-trips a record clock', () => {
+    for (const recordClock of ['bombay', 'lmt', { minutes: -270 }, { minutes: 291 }] as const) {
+      expect(roundTrip({ recordClock }).recordClock).toEqual(recordClock)
+    }
+    expect(decodeUrlState('#clk=+9999').recordClock).toBeUndefined()
+  })
+
   it('keeps a moment before the year 1000', () => {
     const coincidence = Date.UTC(292, 2, 21, 12, 0)
     expect(roundTrip({ skyTime: coincidence }).skyTime).toBe(coincidence)

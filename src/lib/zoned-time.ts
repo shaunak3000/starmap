@@ -49,7 +49,7 @@ export function isTimeZone(timeZone: string): boolean {
 }
 
 /** UTC ms for a wall time, without Date.UTC's habit of reading years 0-99 as 1900-1999. */
-function utcMs({ year, month, day, hour, minute }: WallTime, second = 0): number {
+export function utcMs({ year, month, day, hour, minute }: WallTime, second = 0): number {
   const date = new Date(0)
   date.setUTCFullYear(year, month - 1, day)
   date.setUTCHours(hour, minute, second, 0)
@@ -109,4 +109,73 @@ export function fromInputValue(value: string): WallTime | null {
   const [year, month, day, hour, minute] = match.slice(1).map(Number)
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null
   return { year, month, day, hour, minute }
+}
+
+/**
+ * The clock a time was written in. Usually the place's own zone, but old
+ * records were not always kept in it: Bombay and Pune kept Bombay Time,
+ * UTC+4:51, until 1955, which the zone database folds into IST; some
+ * astrologers work in local mean time. Without this a 39-minute difference
+ * moves the Lagna by about 10°.
+ */
+export type RecordClock = 'zone' | 'bombay' | 'lmt' | { minutes: number }
+
+export const BOMBAY_TIME_MINUTES = 4 * 60 + 51
+
+export interface Clock {
+  /** Minutes ahead of UTC at a moment. */
+  offsetAt(ms: number): number
+  toWall(ms: number): WallTime & { second: number }
+  toUtc(wall: WallTime): number
+  /** "India Standard Time", "Bombay Time", "Local mean time". */
+  name(ms: number): string
+}
+
+function fixedClock(minutes: number, label: string): Clock {
+  return {
+    offsetAt: () => minutes,
+    toWall: (ms) => wallTimeAt(ms + minutes * 60_000, 'UTC'),
+    toUtc: (wall) => utcMs(wall) - minutes * 60_000,
+    name: () => label,
+  }
+}
+
+export function clockFor(record: RecordClock, timeZone: string, lonDeg: number): Clock {
+  if (record === 'bombay') return fixedClock(BOMBAY_TIME_MINUTES, 'Bombay Time')
+  // Local mean time: four minutes of clock for every degree east.
+  if (record === 'lmt') return fixedClock(Math.round(lonDeg * 4), 'Local mean time')
+  if (typeof record === 'object') return fixedClock(record.minutes, 'Offset from the record')
+  return {
+    offsetAt: (ms) => offsetMinutes(ms, timeZone),
+    toWall: (ms) => wallTimeAt(ms, timeZone),
+    toUtc: (wall) => zonedToUtc(wall, timeZone),
+    name: (ms) => {
+      try {
+        const part = new Intl.DateTimeFormat('en', { timeZone, timeZoneName: 'long' })
+          .formatToParts(new Date(ms))
+          .find((p) => p.type === 'timeZoneName')
+        return part?.value ?? timeZone
+      } catch {
+        return timeZone
+      }
+    },
+  }
+}
+
+/** "Thu, 17 May 1990, 09:12" for a wall time, whatever clock it came from. */
+export function formatWall(wall: WallTime, withWeekday = true): string {
+  return new Date(utcMs(wall)).toLocaleString('en-GB', {
+    timeZone: 'UTC',
+    ...(withWeekday ? { weekday: 'short' } : {}),
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+/** "17 May 1990". */
+export function formatWallDate(wall: WallTime): string {
+  return new Date(utcMs(wall)).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })
 }

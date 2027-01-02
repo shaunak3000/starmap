@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { toInputValue, wallTimeAt } from '../lib/zoned-time.ts'
+import { useEffect, useMemo, useState } from 'react'
+import { type Clock, clockFor, formatWall, toInputValue } from '../lib/zoned-time.ts'
 import { useStarmap } from '../state/store.ts'
 
 /** The Moon moves about half an arcminute a minute, so a minute's tick is plenty. */
@@ -20,20 +20,20 @@ export function useSkyMoment(): number {
   return skyTime ?? now
 }
 
-/** A moment as a datetime-local value, in the clock of `timeZone`. */
-export function toLocalInput(ms: number, timeZone: string): string {
-  return toInputValue(wallTimeAt(ms, timeZone))
+/** The clock times are read and written in: the place's zone, or the record's. */
+export function useClock(): Clock {
+  const record = useStarmap((state) => state.recordClock)
+  const timeZone = useStarmap((state) => state.observerTimeZone)
+  const lon = useStarmap((state) => state.observerLonDeg)
+  return useMemo(() => clockFor(record, timeZone, lon), [record, timeZone, lon])
 }
 
-/** "Fri 1 Jan 2027, 18:05" on the clock of `timeZone`. */
-export function formatMoment(ms: number, timeZone: string): string {
-  return new Date(ms).toLocaleString(undefined, {
-    timeZone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+/** A moment as a datetime-local value on `clock`. */
+export function toLocalInput(ms: number, clock: Clock): string {
+  return toInputValue(clock.toWall(ms))
+}
+
+/** "Thu, 17 May 1990, 09:12" on `clock`. */
+export function formatMoment(ms: number, clock: Clock, withWeekday = true): string {
+  return formatWall(clock.toWall(ms), withWeekday)
 }

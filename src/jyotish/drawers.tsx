@@ -8,83 +8,52 @@ import {
   formatEra,
   wrapDegrees,
 } from '../lib/jyotish.ts'
-import { formatOffset, fromInputValue, offsetMinutes, zonedToUtc } from '../lib/zoned-time.ts'
 import { useStarmap } from '../state/store.ts'
 import { Section, Segmented, Toggle } from '../ui/controls.tsx'
-import { FigureControls, LayerControls, SourcesSection } from '../ui/LayersPanel.tsx'
+import { FigureControls, SourcesSection } from '../ui/LayersPanel.tsx'
+import { LocationControls } from '../ui/LocationControls.tsx'
 import type { DrawerDef } from '../ui/Rail.tsx'
-import { LocationControls, ShareSection, ViewpointSection } from '../ui/ViewPanel.tsx'
+import { SearchBox } from '../ui/SearchBox.tsx'
+import { ShareSection } from '../ui/ViewPanel.tsx'
 import { ChartSheet } from './ChartSheet.tsx'
-import { formatMoment, toLocalInput, useSkyMoment } from './moment.ts'
-
-const HOUR_MS = 3_600_000
-const DAY_MS = 24 * HOUR_MS
+import { MomentInput } from './MomentInput.tsx'
+import { formatMoment, useClock, useSkyMoment } from './moment.ts'
 
 /** A decimal year as a moment, proleptic Gregorian. */
 function momentOfYear(year: number): number {
   const whole = Math.floor(year)
-  const start = Date.UTC(whole, 0, 1)
-  const end = Date.UTC(whole + 1, 0, 1)
-  return start + (year - whole) * (end - start)
+  const date = new Date(0)
+  date.setUTCFullYear(whole, 0, 1)
+  const start = date.getTime()
+  date.setUTCFullYear(whole + 1, 0, 1)
+  return start + (year - whole) * (date.getTime() - start)
 }
 
-function SkyControls() {
+/** Where you stand comes first: the Lagna and the horizon both hang on it. */
+function PlaceControls() {
+  const resetView = useStarmap((state) => state.resetView)
   return (
     <>
-      <ViewpointSection />
       <LocationControls />
+      <Section title="Looking around">
+        <p className="hint">Drag to look around; the horizon stays level. Scroll or pinch to zoom.</p>
+        <button type="button" className="button ghost" onClick={() => resetView()}>
+          Reset the view
+        </button>
+      </Section>
       <ShareSection />
     </>
   )
 }
 
-/** One date and time for everything on the page: horizon, grahas and stars. */
 function MomentControls() {
   const time = useSkyMoment()
-  const following = useStarmap((state) => state.skyTime === null)
   const ayanamsa = useStarmap((state) => state.ayanamsa)
-  const setSkyTime = useStarmap((state) => state.setSkyTime)
-  const timeZone = useStarmap((state) => state.observerTimeZone)
-  const place = useStarmap((state) => state.observerName)
-
-  const steps: [string, number][] = [
-    ['−1 day', -DAY_MS],
-    ['−1 hour', -HOUR_MS],
-    ['+1 hour', HOUR_MS],
-    ['+1 day', DAY_MS],
-  ]
-
   return (
     <>
       <Section title="Date and time">
-        <input
-          type="datetime-local"
-          className="moment-input"
-          aria-label="Date and time"
-          min="0001-01-01T00:00"
-          max="9999-12-31T23:59"
-          value={toLocalInput(time, timeZone)}
-          onChange={(event) => {
-            const wall = fromInputValue(event.target.value)
-            if (wall) setSkyTime(zonedToUtc(wall, timeZone))
-          }}
-        />
-        <div className="button-row">
-          {steps.map(([label, ms]) => (
-            <button key={label} type="button" className="button ghost" onClick={() => setSkyTime(time + ms)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="button ghost" disabled={following} onClick={() => setSkyTime(null)}>
-          Now
-        </button>
-        <p className="hint">
-          Local clock time {place ? `at ${place.split(',')[0]}` : 'where you stand'} ({timeZone.replace(/_/g, ' ')},{' '}
-          {formatOffset(offsetMinutes(time, timeZone))} on this date
-          {following ? '; following the clock now' : ''}). Change the place in Sky. The horizon, the grahas and
-          the stars all show this moment.
-        </p>
+        <MomentInput keys />
+        <p className="hint">← and → step four minutes, about one degree of Lagna; hold Shift for an hour.</p>
       </Section>
       <Section title="Ayanamsa on this date">
         <p className="moment-value">
@@ -99,6 +68,7 @@ function MomentControls() {
 function JyotishControls() {
   const state = useStarmap()
   const time = useSkyMoment()
+  const clock = useClock()
   const coincided = coincidenceYear(state.ayanamsa)
 
   return (
@@ -119,11 +89,7 @@ function JyotishControls() {
       <Section title="On the sky">
         <Toggle label="Sidereal zodiac" checked={state.showZodiac} onChange={(value) => state.set('showZodiac', value)} />
         <Toggle label="Grahas" checked={state.showGrahas} onChange={(value) => state.set('showGrahas', value)} />
-        <Toggle
-          label="Tropical zodiac"
-          checked={state.showTropical}
-          onChange={(value) => state.set('showTropical', value)}
-        />
+        <Toggle label="Tropical zodiac" checked={state.showTropical} onChange={(value) => state.set('showTropical', value)} />
         <p className="hint">
           Rashis are drawn above the ecliptic and nakshatras below it, with padas as ticks. The tropical zodiac,
           in blue, counts from the March equinox instead.
@@ -135,13 +101,35 @@ function JyotishControls() {
           <p className="hint">
             The March equinox slides west about 1° every 72 years, so the two zodiacs drift apart. The blue arc
             between them is the ayanamsa: {formatDegrees(wrapDegrees(ayanamsaDeg(state.ayanamsa, decimalYear(new Date(time)))))}{' '}
-            on {formatMoment(time, state.observerTimeZone)}.
+            on {formatMoment(time, clock, false)}.
           </p>
           <button type="button" className="button ghost" onClick={() => state.setSkyTime(momentOfYear(coincided))}>
             Go to {formatEra(coincided)}, when they coincided
           </button>
         </Section>
       )}
+    </>
+  )
+}
+
+/** This page's own layers: what a Jyotishi looks at, then the figures. */
+function SkyLayers() {
+  const state = useStarmap()
+  return (
+    <>
+      <Section title="Show">
+        <Toggle
+          label="Nakshatra figures"
+          checked={state.showConstellations}
+          onChange={(value) => state.set('showConstellations', value)}
+        />
+        <Toggle label="Star names" checked={state.showLabels} onChange={(value) => state.set('showLabels', value)} />
+        <Toggle label="Horizon and ground" checked={state.showHorizon} onChange={(value) => state.set('showHorizon', value)} />
+      </Section>
+      <Section title="Find a star">
+        <SearchBox />
+      </Section>
+      <FigureControls />
     </>
   )
 }
@@ -167,11 +155,10 @@ function JyotishAbout() {
 }
 
 export const JYOTISH_DRAWERS: DrawerDef[] = [
-  { id: 'view', label: 'Sky', content: SkyControls },
+  { id: 'view', label: 'Place', content: PlaceControls },
   { id: 'moment', label: 'Moment', content: MomentControls },
-  { id: 'jyotish', label: 'Jyotish', content: JyotishControls },
   { id: 'chart', label: 'Chart', content: ChartSheet, wide: true },
-  { id: 'layers', label: 'Layers', content: LayerControls },
-  { id: 'figures', label: 'Figures', content: FigureControls },
+  { id: 'jyotish', label: 'Jyotish', content: JyotishControls },
+  { id: 'layers', label: 'Layers', content: SkyLayers },
   { id: 'about', label: 'About', content: JyotishAbout },
 ]

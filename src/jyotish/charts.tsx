@@ -4,7 +4,7 @@ import { FIELDS_PER_STAR } from '../lib/catalog-format.ts'
 import type { LoadedCatalog } from '../lib/catalog-loader.ts'
 import type { GrahaPosition, LagnaPosition } from '../lib/grahas.ts'
 import { AYANAMSA_SYSTEMS, type AyanamsaSystem, RASHIS, RASHI_DEG, equatorialFromEcliptic } from '../lib/jyotish.ts'
-import { type ChartBody, CHART_LABELS, NORTH_HOUSES, SOUTH_CELLS, bodyLabel, houseOf } from '../lib/kundli.ts'
+import { type ChartBody, CHART_LABELS, NORTH_HOUSES, SOUTH_CELLS, bodyLabel, houseOf, wrapTitle } from '../lib/kundli.ts'
 import { projectToDisc, rimPoint, skyBasis } from '../lib/sky-picture.ts'
 
 /*
@@ -15,7 +15,8 @@ import { projectToDisc, rimPoint, skyBasis } from '../lib/sky-picture.ts'
 export const PAPER = '#fbf6ea'
 export const INK = '#2a2119'
 const RULE = '#8a6a3c'
-const FAINT = '#a88a5e'
+/** Rashi numbers and names: dark enough to read at 4.5:1 or better on the paper. */
+const FAINT = '#6b4f2a'
 const ACCENT = '#b8651b'
 const FONT = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Noto Sans Devanagari', sans-serif"
 
@@ -36,8 +37,27 @@ function Lines({ x, y, lines, size }: { x: number; y: number; lines: string[]; s
   )
 }
 
-/** Smaller type when a house is crowded, so five grahas still fit a small triangle. */
-const sizeFor = (count: number, roomy: boolean) => (count <= (roomy ? 4 : 2) ? 13 : count <= (roomy ? 6 : 4) ? 11 : 9.5)
+/**
+ * A house's grahas. Up to `rows` stack in one column; more flow into two
+ * narrower columns at a smaller size, so even a stellium of eight stays
+ * inside its house rather than spilling off the chart.
+ */
+function BodyStack({ x, y, labels, rows }: { x: number; y: number; labels: string[]; rows: number }) {
+  if (labels.length <= rows) return <Lines x={x} y={y} lines={labels} size={13} />
+  // Once both columns are full, drop the spaces ("Me23°R") so they fit side by side.
+  const crowded = labels.length >= rows * 2
+  const lines = crowded ? labels.map((label) => label.replace(/ /g, '')) : labels
+  const half = Math.ceil(lines.length / 2)
+  const size = crowded ? 9.5 : 10.5
+  const gap = size * 2.4
+  return (
+    <>
+      <Lines x={x - gap} y={y} lines={lines.slice(0, half)} size={size} />
+      <Lines x={x + gap} y={y} lines={lines.slice(half)} size={size} />
+    </>
+  )
+}
+
 
 interface ChartProps {
   bodies: ChartBody[]
@@ -50,11 +70,13 @@ interface ChartProps {
 export const NorthChart = forwardRef<SVGSVGElement, ChartProps>(function NorthChart({ bodies, lagnaRashi, caption }, ref) {
   const span = CHART_SIZE - MARGIN * 2
   const at = ([x, y]: [number, number]): [number, number] => [MARGIN + x * span, MARGIN + y * span]
-  const height = CHART_SIZE + 18 * caption.length + 6
+  const [title, ...rest] = caption
+  const captionLines = [...wrapTitle(title, 46, 2), ...rest]
+  const height = CHART_SIZE + 18 * captionLines.length + 6
 
   return (
     <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${CHART_SIZE} ${height}`} width={CHART_SIZE} height={height} role="img" aria-label="North Indian chart">
-      <rect width={CHART_SIZE} height={height} fill={PAPER} />
+      <rect className="chart-bg" width={CHART_SIZE} height={height} fill={PAPER} />
       <g stroke={RULE} strokeWidth={1.4} fill="none">
         <rect x={MARGIN} y={MARGIN} width={span} height={span} />
         <path d={`M${at([0, 0])}L${at([1, 1])}M${at([1, 0])}L${at([0, 1])}`} />
@@ -67,14 +89,14 @@ export const NorthChart = forwardRef<SVGSVGElement, ChartProps>(function NorthCh
         const [rx, ry] = at(house.rashiAt)
         return (
           <g key={house.house}>
-            <text x={rx} y={ry} fontSize={10.5} fill={FAINT} textAnchor="middle" dominantBaseline="middle" fontFamily={FONT}>
+            <text x={rx} y={ry} fontSize={12} fill={FAINT} textAnchor="middle" dominantBaseline="middle" fontFamily={FONT}>
               {rashi + 1}
             </text>
-            <Lines x={cx} y={cy} lines={here.map(bodyLabel)} size={sizeFor(here.length, house.house % 3 === 1)} />
+            <BodyStack x={cx} y={cy} labels={here.map(bodyLabel)} rows={house.house % 3 === 1 ? 5 : 3} />
           </g>
         )
       })}
-      {caption.map((line, i) => (
+      {captionLines.map((line, i) => (
         <text key={i} x={CHART_SIZE / 2} y={CHART_SIZE + 12 + i * 18} fontSize={12} fill={INK} textAnchor="middle" fontFamily={FONT}>
           {line}
         </text>
@@ -90,7 +112,7 @@ export const SouthChart = forwardRef<SVGSVGElement, ChartProps>(function SouthCh
 
   return (
     <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${CHART_SIZE} ${CHART_SIZE}`} width={CHART_SIZE} height={CHART_SIZE} role="img" aria-label="South Indian chart">
-      <rect width={CHART_SIZE} height={CHART_SIZE} fill={PAPER} />
+      <rect className="chart-bg" width={CHART_SIZE} height={CHART_SIZE} fill={PAPER} />
       {SOUTH_CELLS.map(([col, row], rashi) => {
         const [x, y] = origin(col, row)
         const here = bodies.filter((b) => b.rashi === rashi)
@@ -98,15 +120,20 @@ export const SouthChart = forwardRef<SVGSVGElement, ChartProps>(function SouthCh
           <g key={rashi}>
             <rect x={x} y={y} width={cell} height={cell} fill="none" stroke={RULE} strokeWidth={1.4} />
             {rashi === lagnaRashi && <path d={`M${x} ${y + 18}L${x + 18} ${y}`} stroke={ACCENT} strokeWidth={1.6} />}
-            <text x={x + cell - 5} y={y + 12} fontSize={9.5} fill={FAINT} textAnchor="end" fontFamily={FONT}>
+            <text x={x + cell - 5} y={y + 14} fontSize={11.5} fill={FAINT} textAnchor="end" fontFamily={FONT}>
               {RASHIS[rashi].name}
             </text>
-            <Lines x={x + cell / 2} y={y + cell / 2 + 6} lines={here.map(bodyLabel)} size={sizeFor(here.length, false)} />
+            <BodyStack x={x + cell / 2} y={y + cell / 2 + 8} labels={here.map(bodyLabel)} rows={4} />
           </g>
         )
       })}
       <rect x={MARGIN + cell} y={MARGIN + cell} width={cell * 2} height={cell * 2} fill="none" stroke={RULE} strokeWidth={1.4} />
-      <Lines x={CHART_SIZE / 2} y={CHART_SIZE / 2} lines={caption} size={12} />
+      <Lines
+        x={CHART_SIZE / 2}
+        y={CHART_SIZE / 2}
+        lines={[...wrapTitle(caption[0], 22, 2), ...caption.slice(1)]}
+        size={11.5}
+      />
     </svg>
   )
 })
@@ -191,9 +218,19 @@ export const SkyPicture = forwardRef<SVGSVGElement, SkyPictureProps>(function Sk
       if (label) rashiLabels.push({ x: label[0], y: label[1], name: rashi.name })
     })
 
-    const bodies = grahas
+    const visible = grahas
       .map((g) => ({ id: g.id, colour: g.colour, at: place(g.direction) }))
       .filter((g): g is { id: GrahaPosition['id']; colour: string; at: [number, number] } => g.at !== null)
+    // Labels sit to the right of their dot; any that would overlap one already
+    // placed step down (or up) a line, so close grahas stay readable.
+    const placed: [number, number][] = []
+    const bodies = visible.map((g) => {
+      const offsets = [0, 13, -13, 26, -26, 39]
+      const dy = offsets.find((o) => placed.every(([px, py]) => Math.abs(px - g.at[0]) > 24 || Math.abs(py - (g.at[1] + o)) > 11)) ?? 0
+      placed.push([g.at[0], g.at[1] + dy])
+      return { ...g, labelDy: dy }
+    })
+    const daytime = visible.some((g) => g.id === 'surya')
 
     // The Lagna sits on the horizon by definition: mark it on the rim by its bearing.
     const rim = rimPoint(lagna.direction, basis)
@@ -201,7 +238,7 @@ export const SkyPicture = forwardRef<SVGSVGElement, SkyPictureProps>(function Sk
     // Its label goes outside the disc, clear of whatever is rising with it.
     const lagnaLabelAt: [number, number] = [SKY_CX + rim.x * (SKY_R + 24), SKY_CY + rim.y * (SKY_R + 24) + 4]
 
-    return { stars, figures: figures.join(''), ecliptic, ticks: ticks.join(''), rashiLabels, bodies, lagnaAt, lagnaLabelAt }
+    return { stars, figures: figures.join(''), ecliptic, ticks: ticks.join(''), rashiLabels, bodies, lagnaAt, lagnaLabelAt, daytime }
   }, [catalog, grahas, lagna, latDeg, lonDeg, time, ayanamsa])
 
   const cardinals: [string, number, number][] = [
@@ -213,7 +250,7 @@ export const SkyPicture = forwardRef<SVGSVGElement, SkyPictureProps>(function Sk
 
   return (
     <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${SKY_SIZE} ${SKY_SIZE + 40}`} width={SKY_SIZE} height={SKY_SIZE + 40} role="img" aria-label="The sky above the place at that moment">
-      <rect width={SKY_SIZE} height={SKY_SIZE + 40} fill={PAPER} />
+      <rect className="chart-bg" width={SKY_SIZE} height={SKY_SIZE + 40} fill={PAPER} />
       <text x={SKY_CX} y={26} fontSize={15} fontWeight={600} fill={INK} textAnchor="middle" fontFamily={FONT}>
         {heading}
       </text>
@@ -225,14 +262,14 @@ export const SkyPicture = forwardRef<SVGSVGElement, SkyPictureProps>(function Sk
         <circle key={i} cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r={s.r.toFixed(2)} fill="#f4f1e8" />
       ))}
       {drawing.rashiLabels.map((l) => (
-        <text key={l.name} x={l.x} y={l.y} fontSize={8.5} fill="#e8b46a" fillOpacity={0.7} textAnchor="middle" fontFamily={FONT} letterSpacing="0.06em">
+        <text key={l.name} x={l.x} y={l.y} fontSize={10} fill="#e8b46a" textAnchor="middle" fontFamily={FONT} letterSpacing="0.04em">
           {l.name.toUpperCase()}
         </text>
       ))}
       {drawing.bodies.map((g) => (
         <g key={g.id}>
           <circle cx={g.at[0]} cy={g.at[1]} r={4.2} fill={g.colour} stroke="#0b1224" strokeWidth={1} />
-          <text x={g.at[0] + 7} y={g.at[1] + 4} fontSize={11} fontWeight={600} fill="#fbf0d8" fontFamily={FONT}>
+          <text x={g.at[0] + 7} y={g.at[1] + 4 + g.labelDy} fontSize={11} fontWeight={600} fill="#fbf0d8" fontFamily={FONT}>
             {CHART_LABELS[g.id]}
           </text>
         </g>
@@ -246,8 +283,9 @@ export const SkyPicture = forwardRef<SVGSVGElement, SkyPictureProps>(function Sk
           {label}
         </text>
       ))}
-      <text x={SKY_CX} y={SKY_SIZE + 26} fontSize={11.5} fill={INK} textAnchor="middle" fontFamily={FONT}>
+      <text x={SKY_CX} y={SKY_SIZE + 26} fontSize={12} fill={INK} textAnchor="middle" fontFamily={FONT}>
         {caption}
+        {drawing.daytime ? ' · Sun up: daytime sky' : ''}
       </text>
     </svg>
   )

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { CATALOGUE_RADIUS_PC, type FieldTier } from '../lib/catalog-format.ts'
 import type { LabelCandidate } from '../scene/labels.ts'
 import { longitudeFromTimeZone } from '../lib/orientation.ts'
-import { isTimeZone } from '../lib/zoned-time.ts'
+import { type RecordClock, clockFor, formatWall, isTimeZone } from '../lib/zoned-time.ts'
 import {
   DEFAULT_CULTURE,
   type LoadedCatalog,
@@ -121,6 +121,29 @@ function persistObserver(place: ObserverPlace): void {
 
 const storedObserver = readObserver()
 
+type ClockInputs = Pick<StarmapState, 'recordClock' | 'observerTimeZone' | 'observerLonDeg'>
+
+/**
+ * When the clock a time is read in changes (a new place, or a new record
+ * clock), keep what the clock says rather than the instant, and say so.
+ */
+function keepClockReading(
+  state: ClockInputs & Pick<StarmapState, 'skyTime'>,
+  next: Partial<ClockInputs>,
+): Partial<StarmapState> {
+  if (state.skyTime === null) return {}
+  const before = clockFor(state.recordClock, state.observerTimeZone, state.observerLonDeg)
+  const after = { ...state, ...next }
+  const wall = before.toWall(state.skyTime)
+  const skyTime = clockFor(after.recordClock, after.observerTimeZone, after.observerLonDeg).toUtc(wall)
+  if (skyTime === state.skyTime) return {}
+  return {
+    skyTime,
+    years: decimalYear(new Date(skyTime)) - decimalYear(new Date()),
+    momentNote: `Kept ${formatWall(wall, false).split(', ')[1]} as the local time.`,
+  }
+}
+
 function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 }
@@ -172,6 +195,17 @@ interface StarmapState {
   skyTime: number | null
   /** Sets the moment, and the epoch offset with it so the stars agree. */
   setSkyTime: (ms: number | null) => void
+  /** Which clock a typed time is read in: the place's zone unless the record says otherwise. */
+  recordClock: RecordClock
+  setRecordClock: (clock: RecordClock) => void
+  /** Said once after a place or clock change kept the typed clock reading. */
+  momentNote: string | null
+  /** Bumped when the viewer enters a new place or time, so the page can turn to face it. */
+  reorientRequest: number
+  /** On the Jyotish page the viewer stays on Earth: star search turns the view instead of flying. */
+  earthBound: boolean
+  /** The grahas panel can fold to a button without taking the grahas off the sky. */
+  grahaPanelOpen: boolean
   /** Computed on the Jyotish page once astronomy-engine has loaded. */
   grahaPositions: GrahaPosition[] | null
   /** The rising degree for the place and moment, computed alongside. */
@@ -304,7 +338,17 @@ export const useStarmap = create<StarmapState>((set, get) => ({
     set({
       skyTime: ms,
       years: ms === null ? 0 : decimalYear(new Date(ms)) - decimalYear(new Date()),
+      momentNote: null,
     }),
+  recordClock: 'zone',
+  setRecordClock: (recordClock) => {
+    const kept = keepClockReading(get(), { recordClock })
+    set({ recordClock, ...kept })
+  },
+  momentNote: null,
+  reorientRequest: 0,
+  earthBound: false,
+  grahaPanelOpen: true,
   grahaPositions: null,
   lagnaPosition: null,
   chartTitle: '',
@@ -339,7 +383,11 @@ export const useStarmap = create<StarmapState>((set, get) => ({
     const observerLonDeg = ((((lonDeg + 180) % 360) + 360) % 360) - 180
     const timeZone = details?.timeZone && isTimeZone(details.timeZone) ? details.timeZone : browserTimeZone()
     persistObserver({ latDeg: observerLatDeg, lonDeg: observerLonDeg, name: details?.name, timeZone })
+    // A birth time typed before the place was chosen means that time at the
+    // new place, not the same instant seen from somewhere else.
+    const kept = keepClockReading(get(), { observerTimeZone: timeZone, observerLonDeg })
     set({
+      ...kept,
       observerLatDeg,
       observerLonDeg,
       observerName: details?.name ?? null,

@@ -4,6 +4,24 @@ import { Section, Toggle } from './controls.tsx'
 import { describeVisibility } from '../lib/visibility.ts'
 import { formatDistance } from './format.ts'
 import type { CatalogManifest } from '../lib/catalog-format.ts'
+import { constellationSkyFrame } from '../lib/constellation-view.ts'
+import { siderealPosition } from '../lib/jyotish.ts'
+import { fold } from '../lib/places.ts'
+
+/**
+ * Accent-free and forgiving of the usual ways Sanskrit names are written in
+ * English, so "ashwini", "krittika" and "mrigashira" find Aśvinī, Kṛttikā and
+ * Mṛgaśira.
+ */
+function loose(text: string): string {
+  return fold(text)
+    .replace(/sh/g, 's')
+    .replace(/w/g, 'v')
+    .replace(/aa/g, 'a')
+    .replace(/ee/g, 'i')
+    .replace(/oo/g, 'u')
+    .replace(/ri/g, 'r')
+}
 
 /** What turning the faint field on costs: AT-HYG's t2 plus the DR4 deep field. */
 function faintFieldMegabytes(manifest: CatalogManifest | undefined): number {
@@ -20,7 +38,7 @@ export function LayerControls() {
   const state = useStarmap()
 
   return (
-    <Section title="Layers">
+    <Section title="Show">
       <Toggle
         label="Constellations"
         checked={state.showConstellations}
@@ -83,18 +101,30 @@ export function FigureControls() {
   const [filter, setFilter] = useState('')
 
   const constellations = useMemo(() => {
-    if (!state.catalog) return []
-    const needle = filter.trim().toLowerCase()
-    const all = [...state.catalog.constellations].sort((a, b) => a.name.localeCompare(b.name))
+    const catalog = state.catalog
+    if (!catalog) return []
+    const needle = loose(filter)
+    const unnamed = (name: string) => name.startsWith('Unnamed')
+    // The nakshatra figures run round the zodiac, so they are listed the way
+    // they are recited, Ashwini to Revati, by where each sits along it.
+    const order =
+      catalog.cultureId === 'indian'
+        ? new Map(
+            catalog.constellations.map((c) => [
+              c.id,
+              siderealPosition(constellationSkyFrame(c, catalog.t0).direction, state.ayanamsa).lonDeg,
+            ]),
+          )
+        : null
+    const all = [...catalog.constellations].sort((a, b) => {
+      if (unnamed(a.name) !== unnamed(b.name)) return unnamed(a.name) ? 1 : -1
+      return order ? order.get(a.id)! - order.get(b.id)! : a.name.localeCompare(b.name)
+    })
     if (!needle) return all
-    return all.filter(
-      (c) =>
-        c.name.toLowerCase().includes(needle) ||
-        (c.english?.toLowerCase().includes(needle) ?? false) ||
-        (c.pronounce?.toLowerCase().includes(needle) ?? false) ||
-        c.id.toLowerCase().includes(needle),
+    return all.filter((c) =>
+      [c.name, c.english, c.pronounce, c.id].some((text) => text && loose(text).includes(needle)),
     )
-  }, [state.catalog, filter])
+  }, [state.catalog, state.ayanamsa, filter])
 
   const cultures = state.catalog?.manifest.cultures ?? []
   const activeCulture = cultures.find((c) => c.id === state.skyCulture)

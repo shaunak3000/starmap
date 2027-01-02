@@ -7,6 +7,8 @@ export function SearchBox() {
   const catalog = useStarmap((state) => state.catalog)
   const focusOn = useStarmap((state) => state.focusOn)
   const select = useStarmap((state) => state.select)
+  const earthBound = useStarmap((state) => state.earthBound)
+  const lookToward = useStarmap((state) => state.lookToward)
 
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -27,9 +29,15 @@ export function SearchBox() {
     const distance = Math.hypot(...position)
 
     select(index)
-    // Stand off by a fraction of the star's distance so nearby and remote stars
-    // both arrive framed rather than either clipping or vanishing.
-    focusOn(position, Math.max(distance * 0.08, 1.5))
+    if (earthBound) {
+      // On the Jyotish page the zodiac is drawn as seen from here, so leaving
+      // Earth would put every star in the wrong rashi. Turn to it instead.
+      lookToward([position[0] / distance, position[1] / distance, position[2] / distance])
+    } else {
+      // Stand off by a fraction of the star's distance so nearby and remote
+      // stars both arrive framed rather than either clipping or vanishing.
+      focusOn(position, Math.max(distance * 0.08, 1.5))
+    }
     setQuery('')
     setOpen(false)
   }

@@ -55,6 +55,8 @@ export function useInitialUrlState() {
       store.setObserver(latDeg, lonDeg, { name, timeZone })
     }
     if (initial.ayanamsa) store.set('ayanamsa', initial.ayanamsa)
+    // The clock first, so the moment is not then re-read on a new clock.
+    if (initial.recordClock) store.set('recordClock', initial.recordClock)
     if (initial.skyTime !== undefined) store.setSkyTime(initial.skyTime)
     if (initial.chart) {
       store.set('openDrawer', 'chart')
@@ -128,6 +130,7 @@ export function UrlSync({ defaults = MAIN_PAGE }: { defaults?: PageDefaults }) {
         // A fixed moment implies its own epoch, so only one of the two is written.
         ...(state.skyTime !== null ? { skyTime: state.skyTime } : state.years !== 0 ? { years: state.years } : {}),
         ...(state.ayanamsa !== 'lahiri' ? { ayanamsa: state.ayanamsa } : {}),
+        ...(state.recordClock !== 'zone' ? { recordClock: state.recordClock } : {}),
         ...(state.openDrawer === 'chart' ? { chart: state.chartTitle.trim() ? { title: state.chartTitle.trim() } : {} } : {}),
         ...(state.observerSet
           ? {

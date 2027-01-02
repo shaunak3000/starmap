@@ -1,77 +1,111 @@
-import { AYANAMSA_SYSTEMS, NAKSHATRAS, RASHIS, formatDegrees } from '../lib/jyotish.ts'
-import { formatMoment, useSkyMoment } from './moment.ts'
+import { NAKSHATRAS, RASHIS, AYANAMSA_SYSTEMS, formatDegrees } from '../lib/jyotish.ts'
 import { useStarmap } from '../state/store.ts'
+import { formatMoment, useClock, useSkyMoment } from './moment.ts'
 
 type GrahaModule = typeof import('../lib/grahas.ts')
 
+function Position({ rashi, deg, nakshatra, pada }: { rashi: number; deg: number; nakshatra: number; pada: number }) {
+  return (
+    <>
+      <td>
+        {RASHIS[rashi].name} <span lang="sa" className="graha-native">{RASHIS[rashi].native}</span>{' '}
+        {formatDegrees(deg, false)}
+      </td>
+      <td>
+        {NAKSHATRAS[nakshatra].name} {pada}
+      </td>
+    </>
+  )
+}
+
 /**
- * The nine grahas for the sky's moment: where each sits in the sidereal
- * zodiac, and whether it is retrograde or combust. Click one to turn the
- * planetarium view toward it. astronomy-engine is loaded only when this opens.
+ * The Lagna and the nine grahas for the page's place and moment: where each
+ * sits in the sidereal zodiac, and whether it is retrograde or combust. A
+ * graha's name turns the view toward it. The panel says which place and
+ * moment it is for, and warns while the place is only a guess.
  */
 export function GrahaPanel({ module }: { module: GrahaModule | null }) {
   const ayanamsa = useStarmap((state) => state.ayanamsa)
   const positions = useStarmap((state) => state.grahaPositions)
   const lagna = useStarmap((state) => state.lagnaPosition)
   const following = useStarmap((state) => state.skyTime === null)
-  const timeZone = useStarmap((state) => state.observerTimeZone)
+  const place = useStarmap((state) => state.observerName)
+  const placeChosen = useStarmap((state) => state.observerSet)
+  const note = useStarmap((state) => state.momentNote)
+  const open = useStarmap((state) => state.grahaPanelOpen)
   const set = useStarmap((state) => state.set)
   const lookToward = useStarmap((state) => state.lookToward)
   const time = useSkyMoment()
+  const clock = useClock()
+
+  if (!open) {
+    return (
+      <button type="button" className="graha-pill panel" onClick={() => set('grahaPanelOpen', true)}>
+        Grahas <span lang="sa">ग्रह</span>
+      </button>
+    )
+  }
 
   return (
-    <div className="graha-panel panel">
+    <section className="graha-panel panel" aria-label="Grahas">
       <div className="graha-head">
-        <span className="image-title">Grahas</span>
+        <h2 className="graha-title">
+          Grahas <span lang="sa">ग्रह</span>
+        </h2>
         <button type="button" className="graha-make-chart" onClick={() => set('openDrawer', 'chart')}>
           Make chart
         </button>
-        <button type="button" className="image-close" aria-label="Close grahas" onClick={() => set('showGrahas', false)}>
+        <button type="button" className="image-close" aria-label="Fold the grahas panel" onClick={() => set('grahaPanelOpen', false)}>
           ×
         </button>
       </div>
 
-      <button type="button" className="graha-moment" onClick={() => set('openDrawer', 'moment')}>
-        <span>{formatMoment(time, timeZone)}</span>
-        <span className="graha-moment-change">{following ? 'now · change' : 'change'}</span>
+      <button type="button" className="graha-line" onClick={() => set('openDrawer', 'view')}>
+        <span>{place ?? 'Place not chosen'}</span>
+        <span className="graha-line-change">change</span>
       </button>
+      {!placeChosen && (
+        <p className="graha-warning">
+          The Lagna and horizon are for a guess at where you are.{' '}
+          <button type="button" className="text-button" onClick={() => set('openDrawer', 'view')}>
+            Choose the place
+          </button>
+        </p>
+      )}
+      <button type="button" className="graha-line" onClick={() => set('openDrawer', 'moment')}>
+        <span>
+          {formatMoment(time, clock)} {clock.name(time).replace(' Standard Time', ' time')}
+        </span>
+        <span className="graha-line-change">{following ? 'now · change' : 'change'}</span>
+      </button>
+      {note && <p className="moment-note">{note}</p>}
 
-      {!module || !positions ? (
-        <p className="hint">Computing…</p>
+      {!module || !positions || !lagna ? (
+        <p className="hint">Working out the grahas…</p>
       ) : (
         <table className="graha-table">
           <tbody>
-            {lagna && (
-              <tr onClick={() => lookToward(lagna.direction)} title="Lagna, the rising degree — look toward it">
-                <td>
-                  <span className="graha-dot graha-dot-lagna" />
-                  Lagna
-                  <span className="graha-native">लग्न</span>
-                </td>
-                <td>
-                  {RASHIS[lagna.rashi].name} {formatDegrees(lagna.degInRashi, false)}
-                </td>
-                <td>
-                  {NAKSHATRAS[lagna.nakshatra].name} {lagna.pada}
-                </td>
-                <td />
-              </tr>
-            )}
+            <tr>
+              <th scope="row">
+                <button type="button" className="graha-face" onClick={() => lookToward(lagna.direction)} aria-label="Face the Lagna">
+                  <span className="graha-dot graha-dot-lagna" aria-hidden="true" />
+                  Lagna <span lang="sa" className="graha-native">लग्न</span>
+                </button>
+              </th>
+              <Position rashi={lagna.rashi} deg={lagna.degInRashi} nakshatra={lagna.nakshatra} pada={lagna.pada} />
+              <td />
+            </tr>
             {module.GRAHAS.map((graha, i) => {
               const p = positions[i]
               return (
-                <tr key={graha.id} onClick={() => lookToward(p.direction)} title={`${graha.english} — look toward it`}>
-                  <td>
-                    <span className="graha-dot" style={{ background: graha.colour }} />
-                    {graha.name}
-                    <span className="graha-native">{graha.native}</span>
-                  </td>
-                  <td>
-                    {RASHIS[p.rashi].name} {formatDegrees(p.degInRashi, false)}
-                  </td>
-                  <td>
-                    {NAKSHATRAS[p.nakshatra].name} {p.pada}
-                  </td>
+                <tr key={graha.id}>
+                  <th scope="row">
+                    <button type="button" className="graha-face" onClick={() => lookToward(p.direction)} aria-label={`Face ${graha.name}`}>
+                      <span className="graha-dot" style={{ background: graha.colour }} aria-hidden="true" />
+                      {graha.name} <span lang="sa" className="graha-native">{graha.native}</span>
+                    </button>
+                  </th>
+                  <Position rashi={p.rashi} deg={p.degInRashi} nakshatra={p.nakshatra} pada={p.pada} />
                   <td className="graha-flags">
                     {p.retrograde && graha.id !== 'rahu' && graha.id !== 'ketu' && <abbr title="retrograde (vakri)">R</abbr>}
                     {p.combust && <abbr title="combust (asta): too close to the Sun">C</abbr>}
@@ -84,9 +118,9 @@ export function GrahaPanel({ module }: { module: GrahaModule | null }) {
       )}
 
       <p className="hint">
-        Geocentric · {AYANAMSA_SYSTEMS[ayanamsa].label} ayanamsa · mean nodes · R retrograde, C combust. Click a
-        graha to face it.
+        Geocentric · {AYANAMSA_SYSTEMS[ayanamsa].label} ayanamsa · mean nodes · R retrograde, C combust. Choose a
+        name to face it.
       </p>
-    </div>
+    </section>
   )
 }

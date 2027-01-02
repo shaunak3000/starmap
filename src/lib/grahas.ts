@@ -36,7 +36,7 @@ export interface GrahaDefinition {
 export const GRAHAS: GrahaDefinition[] = [
   { id: 'surya', name: 'Surya', native: 'सूर्य', english: 'Sun', body: Body.Sun, colour: '#ffd27a' },
   { id: 'chandra', name: 'Chandra', native: 'चन्द्र', english: 'Moon', body: Body.Moon, combust: [12, 12], colour: '#e8eef8' },
-  { id: 'mangala', name: 'Mangala', native: 'मङ्गल', english: 'Mars', body: Body.Mars, combust: [17, 17], colour: '#ff7a5c' },
+  { id: 'mangala', name: 'Mangala', native: 'मंगल', english: 'Mars', body: Body.Mars, combust: [17, 17], colour: '#ff7a5c' },
   { id: 'budha', name: 'Budha', native: 'बुध', english: 'Mercury', body: Body.Mercury, combust: [14, 12], colour: '#9fe0a8' },
   { id: 'guru', name: 'Guru', native: 'गुरु', english: 'Jupiter', body: Body.Jupiter, combust: [11, 11], colour: '#ffcf5a' },
   { id: 'shukra', name: 'Shukra', native: 'शुक्र', english: 'Venus', body: Body.Venus, combust: [10, 8], colour: '#fff4d6' },

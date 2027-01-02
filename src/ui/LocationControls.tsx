@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { type Place, describePlace, loadPlaces, nearestPlace, searchPlaces } from '../lib/places.ts'
-import { formatOffset, offsetMinutes } from '../lib/zoned-time.ts'
+import { clockFor, formatOffset, offsetMinutes } from '../lib/zoned-time.ts'
 import { useStarmap } from '../state/store.ts'
 import { Section } from './controls.tsx'
 
@@ -55,8 +55,12 @@ export function LocationControls() {
     }
   }, [query])
 
+  /** A new place the viewer chose: the page turns to face its sky. */
+  const reorient = () => useStarmap.setState((state) => ({ reorientRequest: state.reorientRequest + 1 }))
+
   const pick = (place: Place) => {
     setObserver(place.latDeg, place.lonDeg, { name: describePlace(place), timeZone: place.timeZone })
+    reorient()
     setQuery('')
     setResults([])
   }
@@ -72,6 +76,7 @@ export function LocationControls() {
     } catch {
       setObserver(latDeg, lonDeg, { timeZone: fallbackZone })
     }
+    reorient()
   }
 
   const locate = () => {
@@ -104,6 +109,7 @@ export function LocationControls() {
   }
 
   const offset = formatOffset(offsetMinutes(Date.now(), timeZone))
+  const zoneName = clockFor('zone', timeZone, lon).name(Date.now())
 
   return (
     <Section title="Where you stand">
@@ -118,6 +124,7 @@ export function LocationControls() {
           placeholder="Search a town or city…"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onBlur={() => setResults([])}
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown') {
               event.preventDefault()
@@ -154,14 +161,19 @@ export function LocationControls() {
           </ul>
         )}
         {query.trim().length >= 2 && results.length === 0 && !status && (
-          <p className="hint">No town of that name in the list; try another spelling, or enter coordinates.</p>
+          <p className="hint">
+            Not in the list, which has towns of 15,000 people or more. Try another spelling, or pick the nearest
+            town: within 25 km the Lagna moves by less than a minute of time. For a village, enter its coordinates.
+          </p>
         )}
       </div>
 
       <div className="place-current">
-        <span className="place-current-name">{name ?? (isSet ? 'Your coordinates' : 'A guess from your time zone')}</span>
+        <span className="place-current-name">
+          {isSet ? name ?? 'Your coordinates' : `A guess: ${name ?? 'from your time zone'}`}
+        </span>
         <span className="place-current-detail">
-          {formatCoordinate(lat, 'N', 'S')} {formatCoordinate(lon, 'E', 'W')} · {timeZone.replace(/_/g, ' ')} ({offset} today)
+          {formatCoordinate(lat, 'N', 'S')} {formatCoordinate(lon, 'E', 'W')} · {zoneName}, {offset} today
         </span>
       </div>
 

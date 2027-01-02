@@ -1,9 +1,9 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { horizonBasis, zenithInCatalogue } from '../lib/orientation.ts'
 import { useStarmap } from '../state/store.ts'
+import { FacingHtml } from './FacingHtml.tsx'
 
 /**
  * Earth view's horizon: a level line, the four compass points, and the
@@ -77,9 +77,9 @@ export function Horizon() {
         // Local east is -Y, so azimuth runs clockwise from +X seen from above.
         const position: [number, number, number] = [Math.cos(a) * RADIUS, -Math.sin(a) * RADIUS, RADIUS * 0.02]
         return (
-          <Html key={label} position={position} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+          <FacingHtml key={label} position={position} zIndex={15}>
             <div className="horizon-tag">{label}</div>
-          </Html>
+          </FacingHtml>
         )
       })}
     </group>

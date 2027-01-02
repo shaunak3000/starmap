@@ -3,6 +3,8 @@
   --fg: #e8ecf5;
   --fg-dim: #8b95ab;
   --accent: #7cc6ff;
+  /* The same colour as channels, for translucent fills. */
+  --accent-rgb: 124, 198, 255;
 
   color-scheme: dark;
   font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
